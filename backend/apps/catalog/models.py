@@ -18,10 +18,23 @@ class Category(models.Model):
     description_reviewed = models.BooleanField(default=False)
 
     def name(self, lang):
+        if lang == 'oz':                     # Uzbek Cyrillic: generated from the Latin text
+            from .text import uz_to_cyrillic
+            return uz_to_cyrillic(self.name_uz)
         return getattr(self, f'name_{lang}', self.name_ru)
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        for p in self.products.all():        # names of the category are part of every product's search key
+            p.refresh_search_key()
+
     def description(self, lang):
-        return getattr(self, f'description_{lang}', '') if self.description_reviewed else ''
+        if not self.description_reviewed:
+            return ''
+        if lang == 'oz':
+            from .text import uz_to_cyrillic
+            return uz_to_cyrillic(self.description_uz)
+        return getattr(self, f'description_{lang}', '')
 
 
 def name_key(name: str) -> str:
@@ -36,7 +49,33 @@ class Product(models.Model):
     # photo found by AI web search, downloaded, validated and stored privately; served via /products/<id>/image
     image = models.CharField(max_length=80, blank=True)
     image_status = models.CharField(max_length=10, blank=True)   # '' not searched / found / not_found
+    brand = models.CharField(max_length=60, blank=True)
+    grade = models.CharField(max_length=20, blank=True)           # M400, D500, B25 ... (from the name or the price list)
+    weight_kg = models.DecimalField(max_digits=9, decimal_places=3, null=True, blank=True)   # per one unit sold
+    description = models.TextField(blank=True, max_length=3000)
+    # folded Latin form of name/brand/grade/category in all languages (catalog.text): one search for every spelling
+    search_key = models.CharField(max_length=500, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def refresh_search_key(self, save=True):
+        from .text import search_key
+        c = self.category
+        self.search_key = search_key(self.name, self.brand, self.grade, c.name_uz, c.name_ru, c.name_en, c.slug)
+        if save:
+            Product.objects.filter(pk=self.pk).update(search_key=self.search_key)
+
+    def save(self, *args, **kwargs):
+        from decimal import Decimal
+        from .text import grade_from_name, weight_from_name
+        if not self.grade:
+            self.grade = grade_from_name(self.name)
+        if self.weight_kg is None:
+            w = weight_from_name(self.name)
+            self.weight_kg = Decimal(str(w)) if w else None
+        self.refresh_search_key(save=False)
+        if kwargs.get('update_fields') is not None:
+            kwargs['update_fields'] = set(kwargs['update_fields']) | {'search_key', 'grade', 'weight_kg'}
+        super().save(*args, **kwargs)
 
     class Meta:
         unique_together = [('category', 'name_key')]

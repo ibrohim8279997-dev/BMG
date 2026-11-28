@@ -69,7 +69,7 @@ def create_deals(order):
     sids = sorted(by_seller)
     totals = [to_sum(sum(i.line_total for i in by_seller[s])) + to_sum(sum(i.delivery_cost for i in by_seller[s]))
               for s in sids]
-    held = allocate(to_sum(order.amount_paid), totals)
+    held = allocate(to_sum(order.amount_paid - order.bmg_delivery_total), totals)   # the courier fee is BMG's
     today = timezone.localdate()
     bmg_vat = bmg_vat_applies(today)
     vat_rate = Setting.get('vat_rate')

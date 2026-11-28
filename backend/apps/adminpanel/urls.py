@@ -25,6 +25,7 @@ urlpatterns = [
     path('settings', v.Settings.as_view()),
     path('orders', v.AdminOrders.as_view()),
     path('orders/<int:pk>/refund', v.AdminRefund.as_view()),
+    path('orders/<int:pk>/courier-delivered', v.AdminCourierDelivered.as_view()),
     path('payouts', v.Payouts.as_view()),
     path('payouts/<int:pk>', v.Payouts.as_view()),
     path('ai-usage', v.AIUsageView.as_view()),

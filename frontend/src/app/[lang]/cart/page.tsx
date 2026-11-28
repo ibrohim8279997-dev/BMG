@@ -52,6 +52,7 @@ function Cart() {
         <div className="card">
           <h3>{t('order.number')} #{order.id} <span className="tag">{t(`status.${order.status}`)}</span></h3>
           <p>{t('calc.goods')}: {money(order.goods_total, lang)} · {t('calc.delivery')}: {money(order.delivery_total, lang)}</p>
+          {Number(order.bmg_delivery_total) > 0 && <p className="muted small">🛵 {t('order.bmg_courier_note')}: {money(order.bmg_delivery_total, lang)}</p>}
           <p className="price">{t('calc.total')}: {money(order.total, lang)}</p>
           <p className="muted small">📍 {order.city}, {order.delivery.address}{order.delivery.delivery_date ? ` · 🗓 ${order.delivery.delivery_date}` : ''}</p>
           <p>{t('order.prepayment')}: <strong>{money(order.prepayment, lang)}</strong> <span className="muted small">({t('order.prepayment_note')})</span></p>

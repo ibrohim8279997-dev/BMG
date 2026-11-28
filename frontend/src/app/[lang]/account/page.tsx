@@ -69,6 +69,7 @@ function Account() {
               {o.parts.map((p: any) => (
                 <div key={p.seller_id} className="small" style={{ marginTop: 6 }}>
                   <strong>{p.seller}</strong> <span className="tag">{t(`stage.${p.stage}`)}</span>
+                  {p.delivery_by === 'bmg' && <span className="muted"> · 🛵 {t('order.bmg_courier')}</span>}
                   {p.stage === 'new' && p.accept_by && <span className="muted"> · {t('stage.accept_by')} {new Date(p.accept_by).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}</span>}
                   {p.reject_reason && <span className="muted"> · {t(`reject.${p.reject_reason}`)}</span>}
                   <ul>{o.items.filter((i: any) => i.seller_id === p.seller_id).map((i: any) => <li key={i.id}>{i.name} × {Number(i.qty)}</li>)}</ul>

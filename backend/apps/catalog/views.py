@@ -67,7 +67,8 @@ class Products(APIView):
             qs = qs.filter(Q(category__slug=slug) | Q(category__parent__slug=slug))
         q = request.query_params.get('q', '').strip()
         if q:
-            qs = qs.filter(name__icontains=q[:100])
+            from .search import search
+            qs = search(qs, q)
         live = Q(offers__in=base)
         qs = qs.annotate(min_price=Min('offers__price', filter=live), n=Count('offers', filter=live, distinct=True),
                          best_offer=Subquery(base.filter(product=OuterRef('pk')).order_by('price').values('id')[:1]))
@@ -102,7 +103,8 @@ class ProductDetail(APIView):
         lang = lang_of(request)
         offers = live_offers().filter(product=p).select_related('seller').order_by('price')
         return Response({
-            'id': p.id, 'name': p.name, 'unit': p.unit, 'image': image_url(p),
+            'id': p.id, 'name': p.name, 'unit': p.unit, 'image': image_url(p), 'brand': p.brand, 'grade': p.grade,
+            'weight_kg': str(p.weight_kg) if p.weight_kg is not None else None, 'description': p.description,
             'category': {'slug': p.category.slug, 'name': p.category.name(lang),
                          'description': p.category.description(lang)},
             'offers': [{'id': o.id, 'seller_id': o.seller_id, 'seller': o.seller.company_name,

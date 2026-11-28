@@ -284,10 +284,17 @@ function Orders({ t }: any) {
   async function refund(id: number, fault: string) {
     setErr(null); try { await api(`/admin-api/orders/${id}/refund`, { body: { fault } }); load(); } catch (e: any) { setErr(e.error); }
   }
+  async function courierDone(id: number, sellerId: number) {
+    setErr(null); try { await api(`/admin-api/orders/${id}/courier-delivered`, { body: { seller_id: sellerId } }); load(); } catch (e: any) { setErr(e.error); }
+  }
   return (
-    <div className="card table-wrap"><ErrorText code={err} /><table><thead><tr><th>#</th><th>{t('admin.status')}</th><th>{t('calc.total')}</th><th>{t('admin.paid')}</th><th>{t('admin.refund')}</th></tr></thead>
+    <div className="card table-wrap"><ErrorText code={err} /><table><thead><tr><th>#</th><th>{t('admin.status')}</th><th>{t('calc.total')}</th><th>{t('admin.paid')}</th><th>{t('addr.title')}</th><th>{t('admin.refund')}</th></tr></thead>
       <tbody>{rows?.map((o: any) => (
         <tr key={o.id}><td>{o.id}</td><td><span className={`tag ${o.status === 'completed' ? 'ok' : o.status === 'cancelled' ? 'bad' : ''}`}>{t(`status.${o.status}`)}</span></td><td className="n">{o.total}</td><td className="n">{o.amount_paid}</td>
+          <td className="small">{o.city}{o.address ? `, ${o.address}` : ''}{o.parts?.map((p: any) => (
+            <div key={p.seller_id}>{p.delivery_by === 'bmg' ? '🛵 ' : ''}{p.seller}: {t(`stage.${p.stage}`)}
+              {p.delivery_by === 'bmg' && o.status === 'paid' && ['accepted', 'shipping'].includes(p.stage) &&
+                <button className="btn ghost small" onClick={() => courierDone(o.id, p.seller_id)}>{t('admin.courier_done')}</button>}</div>))}</td>
           <td className="actions" style={{ margin: 0 }}>{o.amount_paid !== '0.00' && o.status !== 'cancelled' && ['client', 'seller', 'bmg'].map((f) =>
             <button key={f} className="btn ghost small" onClick={() => confirm(t('admin.refund_confirm')) && refund(o.id, f)}>{t(`fault.${f}`)}</button>)}</td></tr>))}</tbody></table></div>
   );

@@ -4,7 +4,7 @@ import { ErrorText } from '@/components/Bits';
 import { useT } from '@/components/Providers';
 import { api } from '@/lib/api';
 
-const FIELDS = ['name', 'price', 'stock', 'category', 'unit', 'cost_price'];
+const FIELDS = ['name', 'price', 'stock', 'category', 'unit', 'brand', 'weight', 'cost_price'];
 type Seller = { id: number; company_name: string };
 
 /** Excel import of a seller's goods. AI finds the header row and the columns (and, for staff, the seller);

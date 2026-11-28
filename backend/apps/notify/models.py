@@ -11,7 +11,9 @@ class Notification(models.Model):
         FAILED = 'failed'        # retries exhausted
         SKIPPED = 'skipped'      # the user has no Telegram chat linked
 
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE,
+                             related_name='notifications')
+    chat_id = models.BigIntegerField(null=True, blank=True)   # a group chat (BMG operations) instead of a user
     kind = models.CharField(max_length=40)
     text = models.TextField()
     buttons = models.JSONField(default=list, blank=True)      # Telegram inline keyboard rows

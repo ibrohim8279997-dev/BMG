@@ -181,6 +181,7 @@ function Orders() {
     <div className="grid">{rows.length === 0 && <p className="muted">{t('orders.empty')}</p>}
       {rows.map((o) => (
         <div className="card" key={o.id}><h3>#{o.id} <span className="tag">{t(`stage.${o.stage}`)}</span></h3>
+          {o.delivery_by === 'bmg' && <p className="notice small">🛵 {t('orders.courier_pickup')}</p>}
           {o.stage === 'new' && o.accept_by && <p className="notice small">⏰ {t('stage.accept_by')} {new Date(o.accept_by).toLocaleString(lang, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</p>}
           <p className="small">📍 {o.city}, {d(o).address}{d(o).landmark ? ` (${d(o).landmark})` : ''}{d(o).floor != null ? ` · ${d(o).floor} ${t('addr.floor').toLowerCase()}` : ''}{d(o).unloading ? ` · ${t('addr.unloading')}` : ''}</p>
           {d(o).lat && <p className="small"><a href={`https://yandex.uz/maps/?pt=${d(o).lng},${d(o).lat}&z=17&l=map`} target="_blank" rel="noopener noreferrer">🗺 {t('addr.open_map')}</a></p>}

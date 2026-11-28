@@ -36,12 +36,23 @@ def notify(user, kind, buttons=None, **ctx):
     return n
 
 
+def notify_ops(kind, text):
+    """A task for the BMG operations Telegram group (setting ops_telegram_chat_id); skipped when not set."""
+    from apps.core.models import Setting
+    raw = str(Setting.get('ops_telegram_chat_id') or '').strip()
+    if not raw.lstrip('-').isdigit():
+        return None
+    n = Notification.objects.create(chat_id=int(raw), kind=kind, text=text[:4000])
+    transaction.on_commit(lambda: deliver(n.pk))
+    return n
+
+
 def deliver(pk):
     from apps.accounts import telegram
     n = Notification.objects.select_related('user').filter(pk=pk, status=Notification.Status.PENDING).first()
     if n is None:
         return None
-    chat = chat_id_for(n.user)
+    chat = n.chat_id or (chat_id_for(n.user) if n.user else None)
     if not chat:
         n.status = Notification.Status.SKIPPED
         n.save(update_fields=['status'])

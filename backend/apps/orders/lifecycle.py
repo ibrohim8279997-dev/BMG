@@ -13,8 +13,8 @@ from apps.accounting import deals
 from apps.catalog.models import Offer
 from apps.core.models import Setting
 from apps.crm import events as crm
-from apps.notify.service import notify
-from apps.notify.texts import REASONS, SLOTS, WORDS, lang_of, pick
+from apps.notify.service import notify, notify_ops
+from apps.notify.texts import OPS, REASONS, SLOTS, WORDS, lang_of, pick
 from apps.payments import wallet
 
 from .models import Order, OrderItem, Refund
@@ -105,9 +105,17 @@ def on_paid(order):
     for seller, items in sellers.values():
         lang = lang_of(seller.user)
         lines = '\n'.join(f'• {i.product_name} × {i.qty.normalize():f}' for i in items[:15])
-        notify(seller.user, 'seller_new_order', seller_buttons(order.id, 'new'), n=order.id, items=lines,
-               where=_where(order, lang), when=_when(order, lang),
-               deadline=timezone.localtime(deadline).strftime('%H:%M %d.%m') if deadline else '—')
+        courier = items[0].delivery_by == 'bmg'
+        n = notify(seller.user, 'seller_new_order', seller_buttons(order.id, 'new'), n=order.id, items=lines,
+                   where=_where(order, lang), when=_when(order, lang),
+                   deadline=timezone.localtime(deadline).strftime('%H:%M %d.%m') if deadline else '—')
+        if courier:
+            n.text += '\n\n' + pick(WORDS, 'courier', lang)
+            n.save(update_fields=['text'])
+            notify_ops('ops_courier_task', OPS.format(
+                n=order.id, seller=seller.company_name, seller_phone=seller.contact_phone or '—',
+                seller_address=seller.legal_address or '—', items=lines, where=_where(order, 'ru'),
+                when=_when(order, 'ru')))
     notify(order.client, 'client_paid', n=order.id)
 
 
@@ -176,7 +184,8 @@ def reject(order_id, seller, reason, timeout=False):
     if not others_open:      # last part: return everything left, no rounding residue
         amount = order.amount_paid - already
     else:
-        amount = min(Decimal(held) if held is not None else q(0), order.amount_paid - already)
+        courier = sum((i.bmg_delivery_cost for i in items), Decimal('0'))     # BMG will not pick this part up
+        amount = min((Decimal(held) if held is not None else q(0)) + courier, order.amount_paid - already)
     for i in items:
         if i.offer_id:
             if reason == 'out_of_stock':

@@ -21,6 +21,10 @@ class Setting(models.Model):
         'work_hour_end': 19,
         'offer_stale_remind_days': 5,       # seller is asked in Telegram to confirm prices not updated this long
         'offer_stale_hide_days': 7,         # offers not confirmed this long are hidden from the site (0 = never)
+        'bmg_courier_max_kg': 30,           # a seller's part up to this weight is delivered by the BMG courier (0 = off)
+        'bmg_courier_price': 30000,         # UZS per pickup (one seller's part), paid online, kept by BMG
+        'bmg_courier_cities': 'Tashkent',   # comma-separated cities the BMG courier serves
+        'ops_telegram_chat_id': '',         # BMG operations Telegram group: courier tasks
         'max_open_unpaid_orders': 3,        # per client; blocks reserving a seller's whole stock with unpaid orders
         'delivery_cost_max': 5000000,       # UZS per delivery rule: delivery is not commissioned, so it is capped
         'ai_daily_calls_per_user': 300,     # AI calls per user per day (0 = no cap); staff are not capped

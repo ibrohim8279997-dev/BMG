@@ -47,6 +47,11 @@ T = {
     },
 }
 
+OPS = ('🛵 Kuryer / Курьер BMG: заказ #{n}\n'
+       '⬆️ Забрать у: {seller}, {seller_phone}, {seller_address}\n{items}\n'
+       '⬇️ Доставить: {where}\n🗓 {when}\n'
+       'Продавец подтверждает заказ в боте; после доставки отметьте в админке: Заказы → #{n} → «Курьер доставил».')
+
 BUTTONS = {
     'accept': {'uz': '✅ Qabul qilaman', 'ru': '✅ Принять', 'en': '✅ Accept'},
     'reject_stock': {'uz': '❌ Mol yo‘q', 'ru': '❌ Нет в наличии', 'en': '❌ Out of stock'},
@@ -72,6 +77,9 @@ SLOTS = {
 WORDS = {
     'floor': {'uz': 'qavat', 'ru': 'этаж', 'en': 'floor'},
     'unloading': {'uz': 'tushirib berish kerak', 'ru': 'нужна разгрузка', 'en': 'unloading needed'},
+    'courier': {'uz': '🛵 Bu buyurtmani BMG kuryeri olib ketadi. Mollarni tayyorlab qo‘ying.',
+                'ru': '🛵 Этот заказ заберёт курьер BMG. Подготовьте товар.',
+                'en': '🛵 A BMG courier will pick this order up. Please have it ready.'},
     'asap': {'uz': 'imkon qadar tezroq', 'ru': 'как можно скорее', 'en': 'as soon as possible'},
     'map': {'uz': 'xarita', 'ru': 'карта', 'en': 'map'},
 }

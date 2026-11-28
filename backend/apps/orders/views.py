@@ -75,9 +75,11 @@ def order_payload(o, items=None):
             'goods_total': str(o.goods_total), 'delivery_total': str(o.delivery_total), 'total': str(o.total),
             'prepayment': str(o.prepayment), 'amount_due_online': str(o.amount_due_online),
             'amount_paid': str(o.amount_paid), 'created_at': o.created_at, 'delivery': delivery_payload(o),
+            'bmg_delivery_total': str(o.bmg_delivery_total),
             'stage': lifecycle.stage(items) if o.status in ('paid', 'completed') else o.status,
             'refunded': str(sum((r.amount for r in o.refunds.all()), Decimal('0'))),
             'parts': [{'seller_id': sid, 'seller': p[0].seller.company_name, 'stage': lifecycle.stage(p),
+                       'delivery_by': p[0].delivery_by,
                        'accept_by': p[0].accept_by, 'reject_reason': p[0].reject_reason} for sid, p in parts.items()],
             'items': [{'id': i.id, 'name': i.product_name, 'qty': str(i.qty), 'unit_price': str(i.unit_price),
                        'seller_id': i.seller_id, 'fulfilled': i.fulfilled, 'received': i.credited,
@@ -194,6 +196,7 @@ class SellerOrders(APIView):
             items = [i for i in o.items.all() if i.seller_id == seller.id]   # only this seller's lines
             out.append({'id': o.id, 'status': o.status, 'city': o.city, 'payment_mode': o.payment_mode,
                         'stage': lifecycle.stage(items), 'accept_by': items[0].accept_by,
+                        'delivery_by': items[0].delivery_by,
                         'reject_reason': items[0].reject_reason, 'delivery': delivery_payload(o),
                         'items': [{'id': i.id, 'name': i.product_name, 'qty': str(i.qty),
                                    'unit_price': str(i.unit_price), 'fulfilled': i.fulfilled} for i in items]})

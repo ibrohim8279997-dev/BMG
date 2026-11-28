@@ -342,7 +342,8 @@ SETTING_TYPES = {'prepayment_percent': (int, float), 'prepayment_min_order_sum':
                  'prepayment_first_order_free': (bool,), 'seller_accept_minutes': (int,), 'work_hour_start': (int,),
                  'work_hour_end': (int,), 'offer_stale_remind_days': (int,), 'offer_stale_hide_days': (int,),
                  'feature_finance_model': (bool,), 'feature_crm': (bool,), 'feature_3d_interior': (bool,),
-                 'feature_complex_object': (bool,)}
+                 'feature_complex_object': (bool,), 'bmg_courier_max_kg': (int, float), 'bmg_courier_price': (int, float),
+                 'bmg_courier_cities': (str,), 'ops_telegram_chat_id': (str,)}
 
 
 class Settings(AdminBase):
@@ -378,9 +379,38 @@ class AdminOrders(AdminBase):
     required_perm = 'orders'
 
     def get(self, request):
-        return Response([{'id': o.id, 'status': o.status, 'client_id': o.client_id, 'total': str(o.total),
-                          'amount_paid': str(o.amount_paid), 'payment_mode': o.payment_mode, 'prepayment': str(o.prepayment),
-                          'created_at': o.created_at} for o in Order.objects.order_by('-id')[:200]])
+        from apps.orders.lifecycle import stage
+        out = []
+        for o in Order.objects.prefetch_related('items__seller').order_by('-id')[:200]:
+            parts = {}
+            for i in o.items.all():
+                parts.setdefault(i.seller_id, []).append(i)
+            out.append({'id': o.id, 'status': o.status, 'client_id': o.client_id, 'total': str(o.total),
+                        'amount_paid': str(o.amount_paid), 'payment_mode': o.payment_mode, 'prepayment': str(o.prepayment),
+                        'bmg_delivery_total': str(o.bmg_delivery_total), 'city': o.city, 'address': o.address,
+                        'created_at': o.created_at,
+                        'parts': [{'seller_id': sid, 'seller': p[0].seller.company_name, 'stage': stage(p),
+                                   'delivery_by': p[0].delivery_by, 'accept_by': p[0].accept_by}
+                                  for sid, p in parts.items()]})
+        return Response(out)
+
+
+class AdminCourierDelivered(AdminBase):
+    """The BMG courier handed a seller's part to the client: same effect as the seller marking it delivered."""
+    required_perm = 'orders'
+
+    def post(self, request, pk):
+        from apps.orders import lifecycle
+        from apps.sellers.models import Seller
+        seller = Seller.objects.filter(pk=request.data.get('seller_id') if str(request.data.get('seller_id')).isdigit() else 0).first()
+        if seller is None or not Order.objects.filter(pk=pk, items__seller=seller, items__delivery_by='bmg').exists():
+            return Response(status=404)
+        try:
+            lifecycle.deliver(pk, seller)
+        except osvc.OrderError as e:
+            return Response({'error': e.code}, status=400)
+        audit(request, 'courier_delivered', object_type='order', object_id=pk, seller_id=seller.id)
+        return Response({'ok': True})
 
 
 class AdminRefund(AdminBase):

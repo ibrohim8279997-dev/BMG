@@ -20,6 +20,8 @@ SYNONYMS = {
     'category': ['категория', 'группа', 'kategoriya', 'toifa', 'category', 'group'],
     'unit': ['ед', 'единица', "o'lchov", 'o‘lchov', 'birlik', 'unit', 'uom'],
     'cost_price': ['себестоимость', 'закуп', 'tannarx', 'cost', 'purchase'],
+    'brand': ['бренд', 'марка', 'производитель', 'brend', 'ishlab chiqaruvchi', 'brand', 'manufacturer'],
+    'weight': ['вес', 'масса', 'og‘irlik', "og'irlik", 'ogirlik', 'weight'],
 }
 
 
@@ -123,6 +125,16 @@ def process(imp, data, user):
         product, _ = Product.objects.get_or_create(
             category=cat, name_key=name_key(name),
             defaults={'name': name, 'unit': str(cell(r, 'unit') or '')[:20]})
+        brand, weight = str(cell(r, 'brand') or '').strip()[:60], to_decimal(cell(r, 'weight'))
+        changed = []
+        if brand and not product.brand:
+            product.brand = brand
+            changed.append('brand')
+        if weight is not None and Decimal('0') < weight < Decimal('100000') and product.weight_kg is None:
+            product.weight_kg = weight
+            changed.append('weight_kg')
+        if changed:
+            product.save(update_fields=changed)
         _, was_created = Offer.objects.update_or_create(
             product=product, seller=imp.seller,
             defaults={'price': price, 'stock': stock, 'cost_price': cost if cost and cost > 0 else None, 'active': True,

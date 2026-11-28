@@ -32,7 +32,8 @@ class Order(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, db_index=True)
     payment_mode = models.CharField(max_length=6)               # full | cash
     goods_total = models.DecimalField(max_digits=16, decimal_places=2)
-    delivery_total = models.DecimalField(max_digits=16, decimal_places=2)
+    delivery_total = models.DecimalField(max_digits=16, decimal_places=2)            # sellers' + BMG courier
+    bmg_delivery_total = models.DecimalField(max_digits=16, decimal_places=2, default=0)   # BMG courier: BMG's money
     total = models.DecimalField(max_digits=16, decimal_places=2)
     prepayment = models.DecimalField(max_digits=16, decimal_places=2)   # service fee, kept by BMG
     amount_due_online = models.DecimalField(max_digits=16, decimal_places=2)
@@ -79,6 +80,8 @@ class OrderItem(models.Model):
     commission_percent = models.DecimalField(max_digits=5, decimal_places=2)
     commission_amount = models.DecimalField(max_digits=16, decimal_places=2)
     delivery_cost = models.DecimalField(max_digits=14, decimal_places=2, default=0)  # once per seller (first item)
+    delivery_by = models.CharField(max_length=6, default='seller')        # seller | bmg (small parcels, BMG courier)
+    bmg_delivery_cost = models.DecimalField(max_digits=14, decimal_places=2, default=0)   # courier fee, first item
     fulfilled = models.BooleanField(default=False)
     credited = models.BooleanField(default=False)
     # the seller's answer on a paid order: new -> accepted -> shipping -> delivered, or rejected (by seller / timeout)

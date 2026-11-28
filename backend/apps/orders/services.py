@@ -60,6 +60,18 @@ def cancel_unpaid(order_id, user=None, reason='client_cancelled'):
     return 1
 
 
+def courier_fee(city_l, lines):
+    """BMG courier fee for one seller's part, or None when the seller delivers it: courier off, city not served,
+    a product weight unknown, or the part heavier than bmg_courier_max_kg."""
+    max_kg = Decimal(str(Setting.get('bmg_courier_max_kg') or 0))
+    cities = {c.strip().lower() for c in str(Setting.get('bmg_courier_cities') or '').split(',') if c.strip()}
+    if max_kg <= 0 or city_l not in cities or any(w is None for _, w in lines):
+        return None
+    if sum((qty * w for qty, w in lines), Decimal('0')) > max_kg:
+        return None
+    return q(Decimal(str(Setting.get('bmg_courier_price') or 0)))
+
+
 @transaction.atomic
 def create_order(user, city, mode, buyer=None, address=None):
     """Everything (prices, stock, delivery, fee) is computed here from the database, never from the client.
@@ -84,37 +96,46 @@ def create_order(user, city, mode, buyer=None, address=None):
     offers = {o.id: o for o in Offer.objects.select_for_update().filter(id__in=[c.offer_id for c in cart])
               .select_related('seller', 'product')}
     city_l = city.strip().lower()
-    items, goods, delivery_by_seller = [], Decimal('0'), {}
+    by_seller = {}
     for c in cart:
         o = offers[c.offer_id]
         # no orders for a seller whose agency contract BMG has not confirmed
         if not o.active or o.seller.status != 'approved' or not o.seller.contract_ok or o.stock < c.qty or c.qty <= 0 \
                 or not is_live(o):
             raise OrderError('offer_unavailable')
-        if o.seller_id not in delivery_by_seller:
-            rule = next((r for r in o.seller.delivery_rules.all() if r.region.strip().lower() == city_l), None)
-            if rule is None:
-                raise OrderError('no_delivery_to_city')
-            delivery_by_seller[o.seller_id] = (rule.cost, True)
-        first = delivery_by_seller[o.seller_id][1]
-        dcost = delivery_by_seller[o.seller_id][0] if first else Decimal('0')
-        delivery_by_seller[o.seller_id] = (delivery_by_seller[o.seller_id][0], False)
-        pct = o.seller.commission_percent()
-        line = q(o.price * c.qty)
-        goods += line
-        items.append(dict(offer=o, seller=o.seller, product_name=o.product.name, qty=c.qty, unit_price=o.price,
-                          cost_price=o.cost_price, commission_percent=pct,
-                          commission_amount=q(line * pct / 100), delivery_cost=dcost))
-    delivery = sum((v[0] for v in delivery_by_seller.values()), Decimal('0'))
+        by_seller.setdefault(o.seller_id, []).append((c, o))
+    items, goods, delivery, bmg_delivery = [], Decimal('0'), Decimal('0'), Decimal('0')
+    for rows in by_seller.values():
+        seller = rows[0][1].seller
+        rule = next((r for r in seller.delivery_rules.all() if r.region.strip().lower() == city_l), None)
+        if rule is None:
+            raise OrderError('no_delivery_to_city')
+        courier = courier_fee(city_l, [(c.qty, o.product.weight_kg) for c, o in rows])
+        for n, (c, o) in enumerate(rows):
+            pct = seller.commission_percent()
+            line = q(o.price * c.qty)
+            goods += line
+            items.append(dict(
+                offer=o, seller=seller, product_name=o.product.name, qty=c.qty, unit_price=o.price,
+                cost_price=o.cost_price, commission_percent=pct, commission_amount=q(line * pct / 100),
+                delivery_cost=rule.cost if n == 0 and courier is None else Decimal('0'),
+                delivery_by='seller' if courier is None else 'bmg',
+                bmg_delivery_cost=courier if n == 0 and courier is not None else Decimal('0')))
+        if courier is None:
+            delivery += rule.cost
+        else:
+            bmg_delivery += courier
+    delivery += bmg_delivery
     total = q(goods + delivery)
     pct = Decimal(str(Setting.get('prepayment_percent' if mode == 'full' else 'prepayment_cash_percent')))
     min_sum = Decimal(str(Setting.get('prepayment_min_order_sum')))
     first_free = Setting.get('prepayment_first_order_free') and not Order.objects.filter(
         client=user, status__in=['paid', 'completed']).exists()
     prepay = q(total * pct / 100) if total >= min_sum and not first_free else q(0)
-    due = total if mode == 'full' else prepay
+    due = total if mode == 'full' else q(prepay + bmg_delivery)     # the BMG courier is always paid online
     order = Order.objects.create(
         client=user, city=city, payment_mode=mode, goods_total=q(goods), delivery_total=q(delivery), total=total,
+        bmg_delivery_total=q(bmg_delivery),
         prepayment=prepay, amount_due_online=due, commission_total=sum((i['commission_amount'] for i in items), Decimal('0')),
         status='pending_payment' if due > 0 else 'paid', buyer_type=btype, buyer_inn=binn, buyer_name=bname,
         paid_at=None if due > 0 else timezone.now(), **(address or {}))
