@@ -33,6 +33,9 @@ def parse_object(d):
     if d.get('type') not in ('apartment', 'house', 'complex') or not city or not area.is_finite() \
             or not Decimal('5') <= area <= Decimal('1000000') or not 1 <= floors <= 100 or not 0 <= rooms <= 1000:
         return None
+    from apps.core.models import Setting
+    if d['type'] == 'complex' and not Setting.get('feature_complex_object'):    # frozen object type
+        return None
     out = {'type': d['type'], 'area': area, 'floors': floors, 'rooms': rooms, 'city': city, 'program': {}}
     if d['type'] == 'complex':
         prog = pg.parse_complex(d.get('program'))

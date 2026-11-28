@@ -169,3 +169,21 @@ class Delivery(Base):
                 deliver(n.pk)
         n.refresh_from_db()
         self.assertEqual((n.status, n.attempts), ('failed', 5))
+
+
+class Frozen(Base):
+    """Frozen features stay off until a superadmin switches them on."""
+    def test_public_config_lists_switches_off(self):
+        f = self.api.get('/api/v1/config').json()['features']
+        self.assertEqual(f, {'finance_model': False, 'crm': False, '3d_interior': False, 'complex_object': False})
+
+    def test_complex_object_refused_when_frozen(self):
+        self.login(self.user())
+        r = self.api.post('/api/v1/objects', {'type': 'complex', 'area': 5000, 'floors': 9, 'city': 'Tashkent'}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_crm_outbox_waits_when_frozen(self):
+        from django.test import override_settings
+        from apps.crm import sender
+        with override_settings(CRM_BASE_URL='https://crm.example', CRM_API_KEY='k', CRM_WEBHOOK_SECRET='s'):
+            self.assertEqual(sender.process_due(), 0)

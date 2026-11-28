@@ -92,6 +92,10 @@ class Rooms(Base):
 
 
 class Complex(Base):
+    def setUp(self):
+        super().setUp()
+        self.enable('complex_object')
+
     MIX = {'sections': 2, 'floors': 9, 'apartments': [{'rooms': 1, 'area': 42, 'per_floor': 2}, {'rooms': 2, 'area': 62, 'per_floor': 3},
                                                       {'rooms': 3, 'area': 85, 'per_floor': 2}]}
 
@@ -222,6 +226,10 @@ class Export(Base):
 
 class Basement(Base):
     """A basement is floor 0 of a house (its own rooms, no windows) or a technical floor under each JK section."""
+    def setUp(self):
+        super().setUp()
+        self.enable('complex_object')
+
     HOUSE = dict(type='house', area=216, floors=2, rooms=4, city='Tashkent', length=12, width=9, floor_height=2.8,
                  roof_type='gable', roof_pitch=30)
 

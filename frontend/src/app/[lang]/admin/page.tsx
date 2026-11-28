@@ -8,6 +8,7 @@ import Icon from '@/components/Icon';
 import ImportWizard from '@/components/ImportWizard';
 import { useLang, useT } from '@/components/Providers';
 import { api, money } from '@/lib/api';
+import { useFeatures } from '@/lib/features';
 import './admin.css';
 
 export default function AdminPage() {
@@ -67,8 +68,10 @@ function badges(ov: any): Record<string, number> {
 }
 
 function Panel({ me, onLogout, t }: { me: any; onLogout: () => void; t: (k: string, v?: any) => string }) {
-  const can = (p: string) => !p || me.permissions.includes('*') || me.permissions.includes(p);
-  const groups = GROUPS.map(([g, items]) => [g, items.filter(([, p]) => can(p))] as [string, Nav[]]).filter(([, i]) => i.length);
+  const features = useFeatures();
+  const frozen: Record<string, boolean> = { model: !features.finance_model, crm: !features.crm };
+  const can = (p: string, tab?: string) => !(tab && frozen[tab]) && (!p || me.permissions.includes('*') || me.permissions.includes(p));
+  const groups = GROUPS.map(([g, items]) => [g, items.filter(([tab, p]) => can(p, tab))] as [string, Nav[]]).filter(([, i]) => i.length);
   const tabs = groups.flatMap(([, i]) => i.map(([x]) => x));
   const [tab, setTabState] = useState('home');
   const [ov, setOv] = useState<any>(null);

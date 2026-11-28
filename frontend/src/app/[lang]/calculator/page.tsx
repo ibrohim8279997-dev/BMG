@@ -9,6 +9,7 @@ import { CountUp, Disclaimer, ErrorText, notifyCart } from '@/components/Bits';
 import Icon from '@/components/Icon';
 import { useAuth, useLang, useT } from '@/components/Providers';
 import { api, downloadFile, money } from '@/lib/api';
+import { objectTypes, useFeatures } from '@/lib/features';
 import { clearPending, loginUrl, peekPending, savePending } from '@/lib/pending';
 import { clamp, DEFAULT_DESIGN, Design, designFromArea, geometryPayload, LIMITS, loadDesign, ROOFS, saveDesign } from '@/lib/house/design';
 import { basementRooms, ComplexMix, complexTotals, DEFAULT_MIX, defaultRooms, LIVING, newRoom, Room, ROOM_TYPES, RoomType } from '@/lib/house/program';
@@ -61,6 +62,7 @@ const typicalRooms = (type: string, n: number, d: Design) => {
  *  Every device gets the same page and the same features; only the layout adapts (laptop / tablet / phone). */
 export default function Calc() {
   const t = useT();
+  const features = useFeatures();
   const lang = useLang();
   const router = useRouter();
   const { me, loading } = useAuth();
@@ -239,7 +241,7 @@ export default function Calc() {
             <div className="row">
               <div><label htmlFor="ty">{t('calc.type')}</label>
                 <select id="ty" value={f.type} onChange={(e) => setType(e.target.value)} disabled={!!obj}>
-                  {['apartment', 'house', 'complex'].map((x) => <option key={x} value={x}>{t(`type.${x}`)}</option>)}</select></div>
+                  {objectTypes(features).map((x) => <option key={x} value={x}>{t(`type.${x}`)}</option>)}</select></div>
               <div><label htmlFor="ct">{t('calc.city')}</label><input id="ct" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} disabled={!!obj} /></div>
             </div>
             <p className="calc-area"><span className="muted small">{t('calc.area')}</span> <b className="num">{payload.area}</b>

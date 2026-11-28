@@ -39,6 +39,11 @@ class Setting(models.Model):
         'bmg_bank_name': '',
         'bmg_bank_account': '',
         'bmg_bank_mfo': '',
+        # frozen until there is traction (2026-11-28): code stays, a superadmin switch turns each back on
+        'feature_finance_model': False,     # superadmin financial model
+        'feature_crm': False,               # sending order events to the CRM (events are still recorded)
+        'feature_3d_interior': False,       # 3D house: generated interior and walk-through view
+        'feature_complex_object': False,    # calculator object type "residential complex"
         'einvoice_api_enabled': False,      # direct e-invoice operator API: a stub until an operator is chosen
         'support_phone': '',                # BMG complaint contacts shown on seller profiles and footer
         'support_telegram': '',

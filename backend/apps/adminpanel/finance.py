@@ -75,6 +75,12 @@ def project(inp):
 class FinancialModel(AdminBase):
     required_perm = 'finance'
 
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if not Setting.get('feature_finance_model'):      # frozen: the switch is in settings
+            from rest_framework.exceptions import NotFound
+            raise NotFound('feature_off')
+
     def get(self, request):
         return Response(model_defaults())
 

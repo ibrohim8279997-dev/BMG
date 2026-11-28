@@ -157,6 +157,7 @@ class DescribeProject(Base):
 class FinancialModel(Base):
     def setUp(self):
         super().setUp()
+        self.enable('finance_model')
         self.boss = User.objects.create_superuser('boss', password=PW, role='staff')
         sec = pyotp.random_base32()
         TotpDevice.objects.create(user=self.boss, secret=sec)

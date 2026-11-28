@@ -341,6 +341,7 @@ class Calculator(Base):
             self.assertIsNone(self.calc(oid).json()['lines'][0]['best'])
 
     def test_large_object_flag(self):
+        self.enable('complex_object')
         oid = self.obj(area=5000).json()['id']
         with mock.patch('apps.ai.service.complete', return_value=self.NORMS):
             self.assertTrue(self.calc(oid).json()['large_object'])

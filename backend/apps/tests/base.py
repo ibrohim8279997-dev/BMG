@@ -23,6 +23,12 @@ class Base(TestCase):
         for k, v in (('prepayment_percent', 5), ('prepayment_cash_percent', 5), ('prepayment_first_order_free', False)):
             Setting.objects.update_or_create(key=k, defaults={'value': v})
 
+    def enable(self, *features):
+        """Turn on frozen features (Setting feature_*) for tests of those features."""
+        from apps.core.models import Setting
+        for f in features:
+            Setting.objects.update_or_create(key=f'feature_{f}', defaults={'value': True})
+
     def user(self, role='client', phone=None):
         self._n += 1
         phone = phone or f'+99890{self._n:07d}'

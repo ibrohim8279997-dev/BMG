@@ -340,7 +340,9 @@ SETTING_TYPES = {'prepayment_percent': (int, float), 'prepayment_min_order_sum':
                  'delivery_cost_max': (int, float), 'ai_daily_calls_per_user': (int,), 'ai_daily_calls_total': (int,),
                  'phone_reveals_per_day': (int,), 'support_phone': (str,), 'support_telegram': (str,), 'support_email': (str,),
                  'prepayment_first_order_free': (bool,), 'seller_accept_minutes': (int,), 'work_hour_start': (int,),
-                 'work_hour_end': (int,), 'offer_stale_remind_days': (int,), 'offer_stale_hide_days': (int,)}
+                 'work_hour_end': (int,), 'offer_stale_remind_days': (int,), 'offer_stale_hide_days': (int,),
+                 'feature_finance_model': (bool,), 'feature_crm': (bool,), 'feature_3d_interior': (bool,),
+                 'feature_complex_object': (bool,)}
 
 
 class Settings(AdminBase):

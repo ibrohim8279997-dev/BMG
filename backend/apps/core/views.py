@@ -36,7 +36,9 @@ class PublicConfig(APIView):
 
     def get(self, request):
         from .models import Setting
-        return Response({k: Setting.get(f'support_{k}') for k in ('phone', 'telegram', 'email')})
+        out = {k: Setting.get(f'support_{k}') for k in ('phone', 'telegram', 'email')}
+        out['features'] = {k[8:]: bool(Setting.get(k)) for k in Setting.DEFAULTS if k.startswith('feature_')}
+        return Response(out)
 
 
 def esc(s):

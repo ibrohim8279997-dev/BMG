@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import HouseZones from './HouseZones';
 import { InteriorPanel, Joystick, PartPanel, SizePanel, ViewPanel, YardPanel } from './house/CfgPanel';
 import { useLang, useMode, useT } from './Providers';
+import { useFeatures } from '@/lib/features';
 import './HouseConfigurator.css';
 import { Design, geometryPayload, metrics } from '@/lib/house/design';
 import { current, DEFAULT_LOCAL, LocalPick, PART_TYPES, pick, type PartType } from '@/lib/house/cfg/catalog';
@@ -30,6 +31,7 @@ type Props = { design: Design; onChange: (d: Design) => void; type: string; zone
 export default function HouseConfigurator({ design: d, onChange, type, zones, onZone }: Props) {
   const t = useT(), lang = useLang(), { mode } = useMode();
   const canvas = useRef<HTMLCanvasElement>(null), eng = useRef<Configurator | null>(null);
+  const features = useFeatures();
   const [ready, setReady] = useState(false), [failed, setFailed] = useState(false);
   const [local, setLocal] = useState<LocalPick>(DEFAULT_LOCAL);
   const [part, setPart] = useState<PartInfo | null>(null), [sizeOpen, setSizeOpen] = useState(false), [tab, setTab] = useState<Tab>('size');
@@ -137,7 +139,7 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
         <div className="cfg-tools">
           {three && (
             <div className="cfg-seg" role="radiogroup" aria-label={t('studio.mode')}>
-              {VIEWS.map((m) => <button key={m} type="button" role="radio" aria-checked={view === m} className={view === m ? 'on' : ''} onClick={() => setView(m)}>{t(`studio.mode.${m}`)}</button>)}
+              {VIEWS.filter((m) => m !== 'walk' || features['3d_interior']).map((m) => <button key={m} type="button" role="radio" aria-checked={view === m} className={view === m ? 'on' : ''} onClick={() => setView(m)}>{t(`studio.mode.${m}`)}</button>)}
             </div>
           )}
           <button type="button" className={sizeOpen ? 'on' : ''} aria-pressed={sizeOpen} onClick={() => { eng.current?.select(null); setPart(null); setSizeOpen(!sizeOpen); }}>{t('cfg.settings')}</button>
@@ -165,7 +167,7 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
         {part ? <PartPanel part={part} design={d} local={local} zones={zones} onZone={onZone} onPick={onPick} onDesign={set} />
           : sizeOpen ? (<>
             <div className="cfg-tabs" role="tablist">
-              {TABS.map((x) => <button key={x} type="button" role="tab" aria-selected={tab === x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`cfg.tab.${x}`)}</button>)}
+              {TABS.filter((x) => x !== 'interior' || features['3d_interior']).map((x) => <button key={x} type="button" role="tab" aria-selected={tab === x} className={tab === x ? 'on' : ''} onClick={() => setTab(x)}>{t(`cfg.tab.${x}`)}</button>)}
             </div>
             {tab === 'size' ? <SizePanel d={d} apt={apt} floors={FLOORS[type] || FLOORS.house} set={set} /> : tab === 'yard' ? <YardPanel d={d} set={set} />
               : tab === 'interior' ? <InteriorPanel d={d} set={set} /> : <ViewPanel d={d} set={set} quality={quality} tier={st.tier} onQuality={setQuality} three={three} />}
