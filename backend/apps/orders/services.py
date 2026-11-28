@@ -164,6 +164,19 @@ def pay_order(user, order_id):
         wallet.change(user, -order.amount_due_online, 'order_payment', order_id=order.id)
     except wallet.InsufficientFunds:
         raise OrderError('insufficient_funds')
+    return _mark_paid(order)
+
+
+@transaction.atomic
+def mark_paid_external(order_id, source):
+    """The order's online amount arrived from outside the wallet (installment operator). Idempotent."""
+    order = Order.objects.select_for_update().get(pk=order_id)
+    if order.status != 'pending_payment':
+        return order if order.status in ('paid', 'completed') else None
+    return _mark_paid(order)
+
+
+def _mark_paid(order):
     order.amount_paid = order.amount_due_online
     order.status = 'paid'
     order.paid_at = timezone.now()

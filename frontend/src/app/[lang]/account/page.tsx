@@ -5,6 +5,7 @@ import ReviewForm from '@/components/ReviewForm';
 import SavedCards from '@/components/SavedCards';
 import { useLang, useT } from '@/components/Providers';
 import { api, money } from '@/lib/api';
+import { useFeatures } from '@/lib/features';
 
 export default function AccountPage() {
   return <RequireAuth role="client"><Account /></RequireAuth>;
@@ -34,6 +35,13 @@ function Account() {
   async function complain() {
     setErr(null); setSent(false);
     try { await api('/api/v1/complaints', { body: { text, ...(orderId ? { order_id: orderId } : {}) } }); setSent(true); setText(''); }
+    catch (e: any) { setErr(e.error); }
+  }
+  const features = useFeatures();
+  const [months, setMonths] = useState('6');
+  async function installment(id: number) {
+    setErr(null);
+    try { const r = await api(`/api/v1/orders/${id}/installment`, { body: { months: Number(months), lang } }); window.location.href = r.redirect_url; }
     catch (e: any) { setErr(e.error); }
   }
   async function act(id: number, action: 'pay' | 'cancel' | 'confirm-receipt') {
@@ -78,6 +86,10 @@ function Account() {
               {Number(o.refunded) > 0 && <p className="ok small">↩ {t('order.refunded')}: {money(o.refunded, lang)}</p>}
               {o.status === 'pending_payment' && <div className="actions">
                 <button className="btn small" onClick={() => act(o.id, 'pay')}>{t('order.pay')} ({money(o.amount_due_online, lang)})</button>
+                {features.installments && o.payment_mode === 'full' && <>
+                  <select aria-label={t('inst.months')} value={months} onChange={(e) => setMonths(e.target.value)}>
+                    {['3', '6', '9', '12'].map((m) => <option key={m} value={m}>{t('inst.n_months', { n: m })}</option>)}</select>
+                  <button className="btn small ghost" onClick={() => installment(o.id)}>{t('inst.pay')}</button></>}
                 <button className="btn small ghost" onClick={() => act(o.id, 'cancel')}>{t('order.cancel')}</button></div>}
               {o.status !== 'cancelled' && awaitingReceipt(o) && <>
                 <p className="muted small">{t('order.receipt_hint')}</p>

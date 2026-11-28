@@ -17,7 +17,9 @@ SETTING_TYPES = {'prepayment_percent': (int, float), 'prepayment_min_order_sum':
                  'work_hour_end': (int,), 'offer_stale_remind_days': (int,), 'offer_stale_hide_days': (int,),
                  'feature_finance_model': (bool,), 'feature_crm': (bool,), 'feature_3d_interior': (bool,),
                  'feature_complex_object': (bool,), 'bmg_courier_max_kg': (int, float), 'bmg_courier_price': (int, float),
-                 'bmg_courier_cities': (str,), 'ops_telegram_chat_id': (str,)}
+                 'bmg_courier_cities': (str,), 'ops_telegram_chat_id': (str,),
+                 'feature_installments': (bool,), 'installment_provider': (str,), 'feature_masters': (bool,),
+                 'feature_web_push': (bool,)}
 
 
 class Settings(AdminBase):

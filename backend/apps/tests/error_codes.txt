@@ -51,3 +51,7 @@ not_registered
 address_required
 invalid_delivery_date
 too_many_shares
+installments_off
+unknown_provider
+unknown_application
+bad_signature

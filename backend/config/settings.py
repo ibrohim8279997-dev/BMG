@@ -153,6 +153,7 @@ CRM_BASE_URL = env('CRM_BASE_URL', default='')               # https://crm.examp
 CRM_API_KEY = env('CRM_API_KEY', default='')                 # nxk_... created in the CRM, scope crm.write
 CRM_WEBHOOK_SECRET = env('CRM_WEBHOOK_SECRET', default='')   # HMAC-SHA256 signing secret
 CRM_HTTP_TIMEOUT = env.float('CRM_HTTP_TIMEOUT', default=15)
+INSTALLMENT_TEST_SECRET = env('INSTALLMENT_TEST_SECRET', default='')   # staging only: enables the 'test' operator
 BMG_CRM_READ_KEY = env('BMG_CRM_READ_KEY', default='')       # the CRM's read-only key for /api/crm/v1 (empty = off)
 CRM_READ_ALLOWED_IPS = env.list('CRM_READ_ALLOWED_IPS', default=[])   # empty = any IP (the key is still required)
 CRM_READ_REQUIRE_HTTPS = env.bool('CRM_READ_REQUIRE_HTTPS', default=True)

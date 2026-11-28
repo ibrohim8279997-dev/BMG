@@ -2,8 +2,10 @@
 import { useEffect, useState } from 'react';
 
 /** Superadmin switches for frozen features (backend Setting feature_*). Off until /api/v1/config says otherwise. */
-export type Features = { finance_model: boolean; crm: boolean; '3d_interior': boolean; complex_object: boolean };
-const OFF: Features = { finance_model: false, crm: false, '3d_interior': false, complex_object: false };
+export type Features = { finance_model: boolean; crm: boolean; '3d_interior': boolean; complex_object: boolean;
+  installments: boolean; masters: boolean; web_push: boolean };
+const OFF: Features = { finance_model: false, crm: false, '3d_interior': false, complex_object: false,
+  installments: false, masters: false, web_push: false };
 let cached: Promise<Features> | null = null;
 
 export function loadFeatures(): Promise<Features> {

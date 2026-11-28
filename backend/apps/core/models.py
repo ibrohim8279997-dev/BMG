@@ -48,6 +48,11 @@ class Setting(models.Model):
         'feature_crm': False,               # sending order events to the CRM (events are still recorded)
         'feature_3d_interior': False,       # 3D house: generated interior and walk-through view
         'feature_complex_object': False,    # calculator object type "residential complex"
+        # P2, ready behind switches until partners sign
+        'feature_installments': False,      # pay an order in installments through a licensed operator
+        'installment_provider': '',         # uzum_nasiya | alif | anor | test
+        'feature_masters': False,           # masters (ustalar) directory and labour prices in the estimate
+        'feature_web_push': False,          # browser push notifications (needs VAPID keys)
         'einvoice_api_enabled': False,      # direct e-invoice operator API: a stub until an operator is chosen
         'support_phone': '',                # BMG complaint contacts shown on seller profiles and footer
         'support_telegram': '',
