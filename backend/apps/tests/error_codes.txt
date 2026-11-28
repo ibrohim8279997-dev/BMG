@@ -55,3 +55,4 @@ installments_off
 unknown_provider
 unknown_application
 bad_signature
+feature_off

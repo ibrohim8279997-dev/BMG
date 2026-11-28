@@ -6,6 +6,7 @@ from . import finance as f
 from . import imports as im
 from . import orders as o
 from . import settings_admin as st
+from . import masters_admin as ma
 from . import catalog_admin as ca
 from . import reports as r
 from . import views as v
@@ -30,6 +31,8 @@ urlpatterns = [
     path('orders/<int:pk>/refund', o.AdminRefund.as_view()),
     path('orders/<int:pk>/courier-delivered', o.AdminCourierDelivered.as_view()),
     path('catalog/duplicates', ca.Duplicates.as_view()),
+    path('masters', ma.Masters.as_view()),
+    path('masters/<int:pk>', ma.MasterDetail.as_view()),
     path('catalog/duplicates/scan', ca.DuplicateScan.as_view()),
     path('catalog/duplicates/<int:pk>', ca.DuplicateDecide.as_view()),
     path('payouts', v.Payouts.as_view()),

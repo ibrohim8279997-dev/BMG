@@ -315,6 +315,16 @@ export default function Calc() {
       )}
       {res && <div className="export-bar"><span className="muted small">{t('calc.export_hint')}</span>{exportButtons}</div>}
       {res && <ShareEstimate payload={payload} zones={zones.filter((z) => zonesFor(f.type).includes(z))} />}
+      {res?.labour && res.labour.lines.length > 0 && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <h3>🛠 {t('labour.title')}</h3>
+          <p className="muted small">{t('labour.hint')}</p>
+          <table><tbody>{res.labour.lines.map((l: any) => (
+            <tr key={l.work}><td>{t(`work.${l.work}`)}</td><td className="n">{num(l.qty)} {l.unit === 'pcs' ? t('calc.pcs') : l.unit === 'm3' ? 'm³' : 'm²'}</td>
+              <td className="n">{l.price ? `${money(l.price, lang)}` : t('labour.no_masters')}</td><td className="n">{l.sum ? money(l.sum, lang) : '—'}</td></tr>))}</tbody></table>
+          <p className="price">{t('labour.total')}: {money(res.labour.total, lang)}</p>
+          <a className="btn small ghost" href={`/${lang}/masters`}>{t('labour.find')}</a>
+        </div>)}
       {res && shown.filter((z) => lines(z).length).map((z) => (
         <div key={z} className="card" style={{ marginTop: 16 }}>
           <h2 className="sub">{t(`zone.${z}`)}</h2>

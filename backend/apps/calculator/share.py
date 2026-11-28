@@ -34,6 +34,7 @@ def with_markup(res, pct):
     """Copy of a calculation with the markup built into every price and the sellers removed."""
     k = Decimal('1') + Decimal(pct) / 100
     out = copy.deepcopy(res)
+    out['labour'] = None                 # the builder prices the work himself
     goods = Decimal('0')
     for ln in out['lines']:
         ln['alternatives'] = []

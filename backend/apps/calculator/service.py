@@ -167,7 +167,11 @@ def calculate(obj, zones, user=None):
             sellers_delivery[b['seller_id']] = Decimal(b['delivery'])
     delivery = sum(sellers_delivery.values(), Decimal('0'))
     bases = {k: v for k, v in geo.items() if k not in ('info', 'rooms', 'apartment_types', 'warnings')}
-    return {'lines': lines, 'goods_total': str(total), 'delivery_total': str(delivery),
+    labour = None
+    if Setting.get('feature_masters'):        # approximate labour from masters' own prices (median in the city)
+        from apps.masters.labour import estimate
+        labour = estimate(lines, obj.city)
+    return {'lines': lines, 'goods_total': str(total), 'delivery_total': str(delivery), 'labour': labour,
             'total': str(total + delivery), 'approximate': True,
             'geometry': {**geo['info'], 'bases': bases, 'room_list': geo['rooms'], 'apartment_types': geo.get('apartment_types', []),
                          'warnings': geo['warnings']},

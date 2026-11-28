@@ -50,7 +50,7 @@ function Login({ onDone }: { onDone: () => void }) {
 type Nav = [tab: string, perm: string, icon: string];
 const GROUPS: [string, Nav[]][] = [
   ['main', [['home', '', 'grid']]],
-  ['people', [['sellers', 'sellers', 'users'], ['imports', 'catalog', 'box'], ['duplicates', 'catalog', 'box'], ['applications', 'sellers', 'file'], ['commission', 'sellers', 'chart'], ['quality', 'sellers', 'star'], ['flags', 'sellers', 'warn']]],
+  ['people', [['sellers', 'sellers', 'users'], ['imports', 'catalog', 'box'], ['duplicates', 'catalog', 'box'], ['masters', 'sellers', 'users'], ['applications', 'sellers', 'file'], ['commission', 'sellers', 'chart'], ['quality', 'sellers', 'star'], ['flags', 'sellers', 'warn']]],
   ['money', [['orders', 'orders', 'box'], ['payouts', 'finance', 'card'], ['analytics', 'finance', 'chart'], ['funnel', 'finance', 'chart'], ['reports', 'finance', 'file'], ['model', 'finance', 'calc']]],
   ['accounting', [['accounting', 'accounting', 'book']]],
   ['support', [['complaints', 'support', 'chat'], ['reviews', 'support', 'star'], ['content', 'catalog', 'file']]],
@@ -122,6 +122,7 @@ function Panel({ me, onLogout, t }: { me: any; onLogout: () => void; t: (k: stri
         {tab === 'orders' && <Orders t={t} />}
         {tab === 'duplicates' && <Duplicates t={t} />}
         {tab === 'funnel' && <Funnel t={t} />}
+        {tab === 'masters' && <MastersAdmin t={t} />}
         {tab === 'payouts' && <Payouts t={t} />}
         {tab === 'roles' && <Roles t={t} superuser={me.superuser} />}
         {tab === 'analytics' && <Analytics t={t} />}
@@ -299,6 +300,46 @@ function Orders({ t }: any) {
                 <button className="btn ghost small" onClick={() => courierDone(o.id, p.seller_id)}>{t('admin.courier_done')}</button>}</div>))}</td>
           <td className="actions" style={{ margin: 0 }}>{o.amount_paid !== '0.00' && o.status !== 'cancelled' && ['client', 'seller', 'bmg'].map((f) =>
             <button key={f} className="btn ghost small" onClick={() => confirm(t('admin.refund_confirm')) && refund(o.id, f)}>{t(`fault.${f}`)}</button>)}</td></tr>))}</tbody></table></div>
+  );
+}
+
+const WORKS = ['masonry', 'plaster', 'screed', 'tile', 'paint', 'drywall', 'roofing', 'concrete', 'windows', 'doors'];
+const EMPTY_MASTER = { id: 0, name: '', phone: '', city: 'Tashkent', about: '', verified: false, active: true, prices: [] as any[] };
+
+function MastersAdmin({ t }: any) {
+  const { rows, err, load, setErr } = useList('/admin-api/masters');
+  const [m, setM] = useState<any>(null);
+  const price = (w: string) => m.prices.find((p: any) => p.work === w)?.price ?? '';
+  function setPrice(w: string, v: string) {
+    const rest = m.prices.filter((p: any) => p.work !== w);
+    setM({ ...m, prices: v ? [...rest, { work: w, price: v }] : rest });
+  }
+  async function save() {
+    setErr(null);
+    try {
+      await api(m.id ? `/admin-api/masters/${m.id}` : '/admin-api/masters', { method: m.id ? 'PUT' : 'POST', body: m });
+      setM(null); load();
+    } catch (e: any) { setErr(e.error); }
+  }
+  return (
+    <div className="card"><ErrorText code={err} />
+      <p className="muted small">{t('masters.admin_hint')}</p>
+      {!m && <button className="btn" onClick={() => setM({ ...EMPTY_MASTER })}>{t('masters.add')}</button>}
+      {m && <div className="adm-form">
+        {['name', 'phone', 'city', 'about'].map((k) => <div className="field" key={k}><label htmlFor={`m-${k}`}>{t(`masters.f.${k}`)}</label>
+          <input id={`m-${k}`} value={m[k]} onChange={(e) => setM({ ...m, [k]: e.target.value })} /></div>)}
+        <label className="check"><input type="checkbox" checked={m.verified} onChange={(e) => setM({ ...m, verified: e.target.checked })} />{t('masters.verified')}</label>
+        <label className="check"><input type="checkbox" checked={m.active} onChange={(e) => setM({ ...m, active: e.target.checked })} />{t('masters.active')}</label>
+        {WORKS.map((w) => <div className="field" key={w}><label htmlFor={`p-${w}`}>{t(`work.${w}`)}, UZS</label>
+          <input id={`p-${w}`} type="number" min={0} value={price(w)} onChange={(e) => setPrice(w, e.target.value)} /></div>)}
+        <div className="actions"><button className="btn" onClick={save}>{t('save')}</button><button className="btn ghost" onClick={() => setM(null)}>✕</button></div>
+      </div>}
+      <div className="table-wrap"><table><tbody>{rows?.map((x: any) => (
+        <tr key={x.id}><td><b>{x.name}</b><div className="muted small">{x.city} · {x.phone}</div></td>
+          <td>{x.verified && <span className="tag ok">{t('masters.verified')}</span>} {!x.active && <span className="tag bad">{t('masters.inactive')}</span>}</td>
+          <td className="small">{x.prices.map((p: any) => `${t(`work.${p.work}`)}: ${p.price}`).join(' · ')}</td>
+          <td><button className="btn ghost small" onClick={() => setM({ ...x, prices: x.prices.map((p: any) => ({ work: p.work, price: p.price })) })}>{t('masters.edit')}</button></td></tr>))}</tbody></table></div>
+    </div>
   );
 }
 
