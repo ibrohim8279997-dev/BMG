@@ -11,3 +11,4 @@ requests>=2.31
 gunicorn>=22
 psycopg[binary]>=3.1
 redis>=5          # production cache for rate limits (CACHE_BACKEND=...RedisCache)
+# pywebpush>=2.0   # optional: install only when the feature_web_push switch is turned on (needs VAPID_* keys)

@@ -33,6 +33,9 @@ def notify(user, kind, buttons=None, **ctx):
     rows = [[button(k, d, lang) for k, d in row] for row in (buttons or [])]
     n = Notification.objects.create(user=user, kind=kind, text=text, buttons=rows)
     transaction.on_commit(lambda: deliver(n.pk))
+    from . import push
+    if push.enabled():
+        transaction.on_commit(lambda: push.send(user, text))
     return n
 
 

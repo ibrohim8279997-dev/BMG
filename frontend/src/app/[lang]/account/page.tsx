@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ErrorText, RequireAuth } from '@/components/Bits';
 import ReviewForm from '@/components/ReviewForm';
 import SavedCards from '@/components/SavedCards';
+import PushToggle from '@/components/PushToggle';
 import { useLang, useT } from '@/components/Providers';
 import { api, money } from '@/lib/api';
 import { useFeatures } from '@/lib/features';
@@ -68,6 +69,7 @@ function Account() {
         </div>
       )}
       {tab === 'wallet' && wallet && <SavedCards amount={amount} orders={orders} onChange={() => load().catch(() => {})} />}
+      {tab === 'orders' && <PushToggle />}
       {tab === 'orders' && (
         <div className="grid">{orders.length === 0 && <p className="muted">{t('orders.empty')}</p>}
           {orders.map((o) => (
