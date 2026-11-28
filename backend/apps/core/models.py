@@ -8,9 +8,10 @@ class Setting(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     DEFAULTS = {
-        'prepayment_percent': 5,            # % of order, kept by BMG
+        'prepayment_percent': 2,            # % of order, kept by BMG (buyer panel: 1-3% acceptable, 5% was a stop factor)
         'prepayment_min_order_sum': 0,      # below this -> no prepayment (UZS)
-        'prepayment_cash_percent': 5,       # prepayment when rest is paid in cash
+        'prepayment_cash_percent': 2,       # prepayment when rest is paid in cash
+        'prepayment_first_order_free': True,  # a client's first order carries no service fee
         'cash_commission_percent': 0,       # commission on goods in cash orders; seller owes it, netted from payouts
         'seller_identity_check': False,     # off by default
         'default_commission_percent': 3,    # BMG agent fee, % of the deal; a seller may have its own rate

@@ -17,6 +17,12 @@ class Base(TestCase):
         self.api = APIClient()
         self._n = 0
 
+    def legacy_fee(self):
+        """Pin the pre-2026-11-28 economics (5% fee, first order not free) for tests written against them."""
+        from apps.core.models import Setting
+        for k, v in (('prepayment_percent', 5), ('prepayment_cash_percent', 5), ('prepayment_first_order_free', False)):
+            Setting.objects.update_or_create(key=k, defaults={'value': v})
+
     def user(self, role='client', phone=None):
         self._n += 1
         phone = phone or f'+99890{self._n:07d}'

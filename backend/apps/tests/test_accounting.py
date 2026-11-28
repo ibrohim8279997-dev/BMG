@@ -56,6 +56,7 @@ class Money(Base):
 class FlowBase(Base):
     def setUp(self):
         super().setUp()
+        self.legacy_fee()
         setting(**BMG)
         self.s = self.seller(delivery=1000)
         self.s.inn, self.s.bank_account, self.s.bank_mfo = '200000002', '20208000000000000001', '00014'

@@ -13,6 +13,7 @@ from .test_admin_calc_ai import PW
 from .test_reports_reviews import make_order
 
 
+@override_settings(TELEGRAM_BOT_USERNAME='')   # a local .env bot name must not leak into these assertions
 class GoogleLogin(Base):
     BODY = dict(credential='tok', role='client', accept_privacy=True, accept_terms=True)
     INFO = {'sub': '1234567890', 'email': 'a@b.example', 'name': 'A'}
