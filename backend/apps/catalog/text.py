@@ -113,6 +113,11 @@ def uz_to_cyrillic(text):
                 out.append(s[i:j + 1])
                 i = j + 1
                 continue
+        if s.startswith('http', i) or s[i] == '/':      # keep links and paths
+            m = re.match(r'\S+', s[i:])
+            out.append(m.group(0))
+            i += len(m.group(0))
+            continue
         low = s[i:i + 2].lower()
         pair = next((c for lat, c in _UZ_PAIRS if low == lat), None)
         if pair:

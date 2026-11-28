@@ -86,10 +86,10 @@ WORDS = {
 
 
 def lang_of(user):
-    lang = getattr(user, 'language', '') or 'ru'
-    return lang if lang in ('uz', 'ru', 'en') else 'ru'
+    from apps.core.lang import clean
+    return clean(getattr(user, 'language', '') or 'ru')
 
 
 def pick(table, key, lang):
-    v = table[key]
-    return v.get(lang) or v['ru']
+    from apps.core.lang import by_lang
+    return by_lang(table[key], lang)

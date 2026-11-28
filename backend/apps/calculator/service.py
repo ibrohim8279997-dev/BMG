@@ -6,6 +6,7 @@ from django.db.models import Q
 
 from apps.ai import service as ai
 from apps.catalog.models import Category, Offer
+from apps.core.lang import by_lang
 from apps.core.models import Setting
 
 from .geometry import BASIS_UNIT, ROOF_TYPES, geometry, zone_basis  # noqa: F401  (ROOF_TYPES re-exported for views)
@@ -150,11 +151,13 @@ def calculate(obj, zones, user=None):
             options.sort(key=lambda x: (x['unit_mismatch'], Decimal(x['line_total'])))
             best = options[0] if options else None
             lines.append({'zone': zone, 'key': spec.key, 'category': spec.category.slug, 'category_names': {
-                              'uz': spec.category.name_uz, 'ru': spec.category.name_ru, 'en': spec.category.name_en},
+                              'uz': spec.category.name_uz, 'oz': spec.category.name('oz'), 'ru': spec.category.name_ru,
+                              'en': spec.category.name_en},
                           'basis': spec.basis, 'basis_area': _num(area), 'basis_unit': BASIS_UNIT.get(spec.basis, 'm2'), 'per_m2': f'{round(per, 4):g}',
                           'need': _num(need), 'need_unit': spec.unit,
                           'qty': best['qty'] if best else _num(math.ceil(need - 1e-9)), 'unit': best['unit'] if best else spec.unit,
-                          'note': spec.notes.get('ru', ''), 'notes': spec.notes, 'norm_source': spec.source,
+                          'note': spec.notes.get('ru', ''), 'notes': {**spec.notes, 'oz': by_lang(spec.notes, 'oz')},
+                          'norm_source': spec.source,
                           'norm_reviewed': spec.reviewed, 'best': best, 'alternatives': options[1:4]})
     total = Decimal('0')
     for ln in lines:

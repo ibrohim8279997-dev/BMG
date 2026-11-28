@@ -11,6 +11,7 @@ import Icon from '@/components/Icon';
 import { useAuth, useLang, useT } from '@/components/Providers';
 import { api, downloadFile, money } from '@/lib/api';
 import { objectTypes, useFeatures } from '@/lib/features';
+import { LOCALE } from '@/i18n';
 import { clearPending, loginUrl, peekPending, savePending } from '@/lib/pending';
 import { clamp, DEFAULT_DESIGN, Design, designFromArea, geometryPayload, LIMITS, loadDesign, ROOFS, saveDesign } from '@/lib/house/design';
 import { basementRooms, ComplexMix, complexTotals, DEFAULT_MIX, defaultRooms, LIVING, newRoom, Room, ROOM_TYPES, RoomType } from '@/lib/house/program';
@@ -225,7 +226,7 @@ export default function Calc() {
   const lines = (z: string) => (res ? res.lines.filter((l: any) => l.zone === z) : []);
   const zoneSum = (z: string) => lines(z).reduce((a: number, l: any) => a + (l.best ? Number(l.best.line_total) : 0), 0);
   const note = (l: any) => (l.notes && l.notes[lang]) || l.note;
-  const num = (v: string | number) => Number(v).toLocaleString(lang === 'en' ? 'en-US' : lang === 'uz' ? 'uz-UZ' : 'ru-RU', { maximumFractionDigits: 2 });
+  const num = (v: string | number) => Number(v).toLocaleString(LOCALE[lang] || 'ru-RU', { maximumFractionDigits: 2 });
   const unit = (b: string) => (b === 'strip_m' ? 'm' : b.startsWith('doors_') ? t('calc.pcs') : 'm²');
   const g = res?.geometry;
   const jk = f.type === 'complex';

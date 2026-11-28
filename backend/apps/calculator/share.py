@@ -123,7 +123,8 @@ class SharedEstimate(APIView):
         EstimateShare.objects.filter(pk=s.pk).update(views=s.views + 1)
         if request.query_params.get('file') == 'pdf':      # not ?format=: DRF reserves it
             from . import export
-            lang = request.query_params.get('lang') if request.query_params.get('lang') in ('uz', 'ru', 'en') else 'ru'
+            from apps.core.lang import clean
+            lang = clean(request.query_params.get('lang'))
             resp = HttpResponse(export.pdf(obj, res, lang), content_type=export.MIME['pdf'])
             resp['Content-Disposition'] = f'attachment; filename="{export.filename(obj, "pdf")}"'
             resp['Cache-Control'] = 'no-store'

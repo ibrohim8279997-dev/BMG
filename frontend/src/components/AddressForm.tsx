@@ -17,7 +17,7 @@ function loadYmaps(key: string, lang: string): Promise<any> {
   if (w.ymaps) return new Promise((ok) => w.ymaps.ready(() => ok(w.ymaps)));
   ymapsLoading = ymapsLoading ?? new Promise((ok, fail) => {
     const s = document.createElement('script');
-    const l = lang === 'uz' ? 'uz_UZ' : lang === 'en' ? 'en_US' : 'ru_RU';
+    const l = lang === 'uz' || lang === 'oz' ? 'uz_UZ' : lang === 'en' ? 'en_US' : 'ru_RU';
     s.src = `https://api-maps.yandex.ru/2.1/?apikey=${encodeURIComponent(key)}&lang=${l}`;
     s.async = true;
     s.onload = () => w.ymaps.ready(() => ok(w.ymaps));

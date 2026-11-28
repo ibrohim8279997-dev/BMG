@@ -146,7 +146,8 @@ class Export(APIView):
 
         from . import export
         d = request.data if isinstance(request.data, dict) else {}
-        fmt, lang = d.get('format'), d.get('lang') if d.get('lang') in ('uz', 'ru', 'en') else 'ru'
+        from apps.core.lang import clean
+        fmt, lang = d.get('format'), clean(d.get('lang'))
         p = parse_object(d)
         zones = d.get('zones')
         zones = list(ZONES) if zones is None else zones

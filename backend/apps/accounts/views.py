@@ -28,7 +28,8 @@ def user_payload(u):
 
 
 def _lang(request):
-    return request.data.get('language') if request.data.get('language') in ('uz', 'ru', 'en') else 'ru'
+    from apps.core.lang import clean
+    return clean(request.data.get('language'))
 
 
 def registration_blocked(request, ip):
@@ -201,7 +202,8 @@ class MeView(APIView):
 
     def patch(self, request):
         lang = request.data.get('language')
-        if lang in ('uz', 'ru', 'en'):
+        from apps.core.lang import LANGS
+        if lang in LANGS:
             request.user.language = lang
             request.user.save(update_fields=['language'])
         return Response(user_payload(request.user))

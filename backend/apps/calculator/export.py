@@ -86,6 +86,20 @@ L = {
 }
 
 
+
+def _cyr(v):
+    from apps.catalog.text import uz_to_cyrillic
+    if isinstance(v, str):
+        return uz_to_cyrillic(v)
+    if isinstance(v, dict):
+        return {k: _cyr(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_cyr(x) for x in v]
+    return v
+
+
+L['oz'] = _cyr(L['uz'])      # Uzbek Cyrillic: the Latin Uzbek labels, transliterated
+
 def money(v):
     return f'{int(Decimal(v).quantize(Decimal("1"))):,}'.replace(',', ' ')
 

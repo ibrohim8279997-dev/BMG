@@ -5,6 +5,11 @@ import path from 'node:path';
 
 const load = (l) => JSON.parse(fs.readFileSync(`src/i18n/${l}.json`, 'utf8'));
 const dicts = { ru: load('ru'), uz: load('uz'), en: load('en') };
+const { toOzDict } = await import('../src/lib/uzcyr.mjs');
+
+test('oz.json (Uzbek Cyrillic) is generated from uz.json and up to date', () => {
+  assert.deepEqual(load('oz'), toOzDict(dicts.uz), 'run: node scripts/gen-oz.mjs');
+});
 
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

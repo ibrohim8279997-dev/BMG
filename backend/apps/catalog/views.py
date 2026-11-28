@@ -16,12 +16,12 @@ from apps.uploads import validators as up
 from . import import_flow
 from .models import Category, Offer, PriceImport, Product
 
-LANGS = ('uz', 'ru', 'en')
+from apps.core.lang import LANGS  # noqa: E402
 
 
 def lang_of(request):
     q = request.query_params.get('lang')
-    return q if q in LANGS else 'ru'
+    return q if q in LANGS else 'ru'   # 'oz' (Uzbek Cyrillic) is served by Category.name / description
 
 
 from .models import live_offers  # noqa: E402  (kept importable from here for existing callers)

@@ -55,7 +55,8 @@ export async function serverApi<T = any>(path: string): Promise<T | null> {
 
 export function money(v: string | number, lang: string): string {
   const n = Number(v);
-  return new Intl.NumberFormat(lang === 'uz' ? 'uz-UZ' : lang === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 0 }).format(n) + ' UZS';
+  const loc: Record<string, string> = { uz: 'uz-UZ', oz: 'uz-Cyrl-UZ', ru: 'ru-RU', en: 'en-US' };
+  return new Intl.NumberFormat(loc[lang] || 'ru-RU', { maximumFractionDigits: 0 }).format(n) + ' UZS';
 }
 
 /** POST that returns a file (PDF/Word) and saves it in the browser. Same CSRF and error handling as api(). */

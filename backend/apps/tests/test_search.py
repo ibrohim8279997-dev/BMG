@@ -46,3 +46,23 @@ class Api(Base):
     def test_typos(self):
         self.assertEqual(self.names('semnt'), ['Цемент М400 50кг'])
         self.assertEqual(self.names('zzzzqqq'), [])
+
+
+class UzbekCyrillic(Base):
+    def test_category_names_and_user_language(self):
+        c = self.category('brick')
+        c.name_uz = 'G‘isht'
+        c.save()
+        self.offer(self.seller(), cat='brick', name='Brick')
+        names = [x['name'] for x in self.api.get('/api/v1/categories', {'lang': 'oz'}).json()]
+        self.assertIn('Ғишт', names)
+        u = self.user()
+        self.login(u)
+        self.api.patch('/api/v1/me', {'language': 'oz'}, format='json')
+        u.refresh_from_db()
+        self.assertEqual(u.language, 'oz')
+        from apps.notify.service import notify
+        self.assertTrue(notify(u, 'client_paid', n=7).text.startswith('✅ Буюртма #7'))
+
+    def test_links_are_not_transliterated(self):
+        self.assertEqual(uz_to_cyrillic('saytda: https://bmg.uz/uz/account'), 'сайтда: https://bmg.uz/uz/account')

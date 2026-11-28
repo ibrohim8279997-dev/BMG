@@ -742,6 +742,7 @@
   "import.updated": "Updated",
   "import.upload": "Import database",
   "import.upload_seller": "Import seller database",
+  "lang.oz_short": "UZ (Cyrillic)",
   "ledger.order_payment": "Order payment",
   "ledger.refund": "Refund",
   "ledger.topup": "Top-up",

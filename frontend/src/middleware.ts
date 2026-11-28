@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildCsp, makeNonce } from '@/lib/csp';
 
-const LANGS = ['uz', 'ru', 'en'];
+const LANGS = ['uz', 'oz', 'ru', 'en'];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (LANGS.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`))) {
     const nonce = makeNonce();
-    const yandex = !!process.env.YANDEX_MAPS_API_KEY && /^\/(uz|ru|en)\/cart\/?$/.test(pathname);
+    const yandex = !!process.env.YANDEX_MAPS_API_KEY && /^\/(uz|oz|ru|en)\/cart\/?$/.test(pathname);
     const csp = buildCsp(nonce, { dev: process.env.NODE_ENV !== 'production', google: !!process.env.GOOGLE_CLIENT_ID,
       captcha: !!process.env.TURNSTILE_SITE_KEY, yandex });
     const headers = new Headers(req.headers);
