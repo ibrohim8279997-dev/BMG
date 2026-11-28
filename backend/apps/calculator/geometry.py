@@ -11,6 +11,9 @@ Bases (m2 unless noted):
   slab        floor slabs (house: plan x floors; JK: floor area x floors x sections)
   frame       JK columns, walls, stairs: per m2 of gross floor area;  raft: JK foundation slab, m2
   basement_wall   basement external walls (monolithic, below ground), m2;  basement_floor: basement slab, m2
+  window      glazing area, m2 (1/8 of the floor of living rooms and kitchens; new builds only)
+  doors_int   interior doors, pieces;  doors_ext: entrance doors, pieces (new builds only)
+  attic       attic floor to insulate under a pitched house roof, m2
   waterproof      basement walls + floor to be waterproofed, m2
 A house basement is floor 0 of the room program: its rooms are finished like any other (no windows: below ground),
 and the strip foundation is replaced by the basement slab and walls.
@@ -30,7 +33,7 @@ ASPECT = 1.35
 ROOMS_SHARE = 0.85             # rooms take ~85% of a house plan (walls, stairs, shafts take the rest)
 CORRIDOR = 2.0                 # JK common corridor width, m
 ROOF_TYPES = ('gable', 'hip', 'mono', 'flat')
-BASIS_UNIT = {'strip_m': 'm'}
+BASIS_UNIT = {'strip_m': 'm', 'doors_int': 'pcs', 'doors_ext': 'pcs'}
 
 
 def has_geometry(obj):
@@ -100,7 +103,8 @@ def geometry(obj):
     tot, per_room = _rooms_totals(rooms, h, hb=hb)
     out = {'floor': tot['floor'], 'ceiling': tot['floor'], 'finish': tot['finish'], 'wall_tile': tot['tile'],
            'paint': max(0.0, tot['finish'] - tot['tile']), 'envelope': 0.0, 'partitions': 0.0, 'roof': 0.0,
-           'strip_m': 0.0, 'slab': 0.0, 'frame': 0.0, 'raft': 0.0, 'basement_wall': 0.0, 'basement_floor': 0.0, 'waterproof': 0.0}
+           'strip_m': 0.0, 'slab': 0.0, 'frame': 0.0, 'raft': 0.0, 'basement_wall': 0.0, 'basement_floor': 0.0, 'waterproof': 0.0,
+           'window': 0.0, 'doors_int': float(tot['doors']), 'doors_ext': 0.0, 'attic': 0.0}
     warnings = []
     if t != 'apartment':
         tp = math.tan(math.radians(pitch))
@@ -119,6 +123,8 @@ def geometry(obj):
             if f == 1:
                 part_len_1 = length
         out['roof'] = _roof(L, W, roof, pitch)
+        out['window'], out['doors_ext'] = tot['window'], 1.0
+        out['attic'] = foot if roof != 'flat' else 0.0
         out['slab'] = foot * floors
         if basement:   # the basement box is the foundation: slab + monolithic walls, waterproofed
             out['basement_wall'] = perimeter * hb
@@ -170,6 +176,8 @@ def complex_geometry(obj, p):
         'roof': _roof(Ls, Ws, 'flat', 0) * n_sec, 'strip_m': 0.0,
         'slab': c['floor_area'] * n, 'frame': c['floor_area'] * n, 'raft': (Ls + 1) * (Ws + 1) * n_sec,
         'basement_wall': 0.0, 'basement_floor': 0.0, 'waterproof': 0.0,
+        'window': per_floor['window'] * n, 'doors_int': float(per_floor['doors'] * n),
+        'doors_ext': float(per_floor['entrances'] * n + n_sec), 'attic': 0.0,
     }
     basement = p.get('basement')
     hb = basement['height'] if basement else 0.0

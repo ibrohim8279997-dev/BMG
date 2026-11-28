@@ -49,6 +49,9 @@ def _walls(plaster_mm, masonry):
             Norm('partition_mortar', 'cement', 'partitions', round(HALF_BRICK_MORTAR_M3_M2 * MORTAR_CEMENT_KG_M3 * 1.03, 2), 'kg',
                  _n('To‘siqlar uchun qorishma (sement)', 'Раствор для перегородок (цемент)', 'Partition mortar (cement)'),
                  '0.023 m3 of M100 mortar per m2 x 330 kg cement per m3 + 3% waste'),
+            Norm('partition_sand', 'sand', 'partitions', round(HALF_BRICK_MORTAR_M3_M2 * MORTAR_SAND_M3_M3 * 1.03, 4), 'm3',
+                 _n('To‘siqlar qorishmasi uchun qum', 'Песок для раствора перегородок', 'Partition mortar sand'),
+                 '0.023 m3 of mortar per m2 x 1.05 m3 sand per m3 + 3% waste'),
             Norm('facade_paint', 'paint', 'envelope', round(FACADE_PAINT_L_M2_COAT * 2 * 1.05, 3), 'L',
                  _n('Fasad bo‘yog‘i, 2 qatlam', 'Фасадная краска, 2 слоя', 'Facade paint, 2 coats'),
                  '0.20 L/m2 per coat x 2 coats + 5% waste'),
@@ -68,8 +71,16 @@ def _walls(plaster_mm, masonry):
     return out
 
 
+SCREED_SAND_M3_M3 = 1.05      # sand per 1 m3 of 1:3 cement-sand screed (sand fills the volume, cement the voids)
+MORTAR_SAND_M3_M3 = 1.05
+GRAVEL_BED_M = 0.10           # crushed-stone bed under a strip foundation 400 mm wide / under a basement slab
+
+
 def _floor(screed_mm):
     return [
+        Norm('floor_sand', 'sand', 'floor', round(screed_mm / 1000 * SCREED_SAND_M3_M3 * 1.03, 4), 'm3',
+             _n(f'Styajka uchun qum ({screed_mm} mm)', f'Песок для стяжки ({screed_mm} мм)', f'Screed sand ({screed_mm} mm)'),
+             f'{screed_mm} mm screed x 1.05 m3 sand per m3 + 3% waste'),
         Norm('floor_screed', 'cement', 'floor', round(screed_mm / 1000 * SCREED_CEMENT_KG_M3 * 1.03, 2), 'kg',
              _n(f'Pol styajkasi {screed_mm} mm (sement)', f'Стяжка пола {screed_mm} мм (цемент)', f'Floor screed {screed_mm} mm (cement)'),
              f'{screed_mm} mm of M150 screed x 410 kg cement per m3 + 3% waste'),
@@ -89,6 +100,19 @@ ROOF = [
     Norm('roof_cover', 'roofing', 'roof', 1.0, 'm2',
          _n('Tom qoplamasi', 'Кровельное покрытие', 'Roof covering'),
          'real slope area incl. 0.5 m eaves; waste by shape: gable 10%, hip 20%, mono 7%, flat 15%'),
+    Norm('attic_insulation', 'insulation', 'attic', 1.05, 'm2',
+         _n('Cherdak issiqlik izolyatsiyasi, mineral paxta 150 mm', 'Утепление чердачного перекрытия, минвата 150 мм',
+            'Attic floor insulation, mineral wool 150 mm'),
+         '1 m2 of 150 mm slabs per m2 of attic floor + 5% cutting'),
+]
+OPENINGS = [
+    Norm('windows', 'window', 'window', 1.0, 'm2',
+         _n('Derazalar (plastik, 2 kamerali)', 'Окна (ПВХ, двухкамерный стеклопакет)', 'Windows (PVC, double glazed)'),
+         'glazing = 1/8 of living-room and kitchen floor (natural light, ShNQ 2.08.01)'),
+    Norm('doors_interior', 'door', 'doors_int', 1.0, 'pcs',
+         _n('Ichki eshiklar', 'Межкомнатные двери', 'Interior doors'), 'one door per room except halls'),
+    Norm('doors_entrance', 'door', 'doors_ext', 1.0, 'pcs',
+         _n('Kirish eshigi', 'Входная дверь', 'Entrance door'), 'one per house / apartment entrance and section'),
 ]
 
 def _structure(kind):
@@ -117,6 +141,9 @@ def _structure(kind):
                      'Strip foundation 400×1200 mm (concrete)', '0.4 m x 1.2 m = 0.48 m3 per running metre'),
             steel('strip_rebar', 'strip_m', 0.48 * 60, 'Poydevor armaturasi', 'Арматура фундамента', 'Foundation rebar',
                   '60 kg of rebar per m3 of strip foundation x 0.48 m3/m'),
+            Norm('strip_gravel', 'gravel', 'strip_m', round(0.4 * GRAVEL_BED_M * 1.05, 4), 'm3',
+                 _n('Poydevor ostiga shag‘al 100 mm', 'Щебёночная подушка под фундамент 100 мм', 'Gravel bed under foundation 100 mm'),
+                 '0.4 m wide x 0.1 m bed per running metre + 5% compaction'),
             concrete('slab_concrete', 'slab', 0.2, 'Monolit orayopma 200 mm (beton)', 'Монолитное перекрытие 200 мм (бетон)',
                      'Monolithic floor slab 200 mm (concrete)', '0.2 m3 per m2 of slab'),
             steel('slab_rebar', 'slab', 0.2 * 100, 'Orayopma armaturasi', 'Арматура перекрытия', 'Slab rebar',
@@ -147,10 +174,10 @@ BASEMENT_PAINT = Norm('basement_paint', 'paint', 'basement_wall', round(PAINT_L_
 
 STANDARD = {
     # an apartment is a renovation: existing structure, no masonry, thinner screed and plaster, no roof
-    'apartment': {'walls': _walls(10, masonry=False), 'floor': _floor(40), 'ceiling': CEILING, 'roof': []},
-    'house': {'walls': _walls(15, masonry=True), 'floor': _floor(50), 'ceiling': CEILING, 'roof': ROOF,
+    'apartment': {'walls': _walls(10, masonry=False) + [OPENINGS[1]], 'floor': _floor(40), 'ceiling': CEILING, 'roof': []},
+    'house': {'walls': _walls(15, masonry=True) + OPENINGS, 'floor': _floor(50), 'ceiling': CEILING, 'roof': ROOF,
               'structure': _structure('house')},
-    'complex': {'walls': _walls(15, masonry=True) + [BASEMENT_PAINT], 'floor': _floor(50) + [BASEMENT_SCREED], 'ceiling': CEILING, 'roof': ROOF,
+    'complex': {'walls': _walls(15, masonry=True) + OPENINGS + [BASEMENT_PAINT], 'floor': _floor(50) + [BASEMENT_SCREED], 'ceiling': CEILING, 'roof': ROOF,
                 'structure': _structure('complex')},
 }
 

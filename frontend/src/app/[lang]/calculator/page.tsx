@@ -17,7 +17,7 @@ import { basementRooms, ComplexMix, complexTotals, DEFAULT_MIX, defaultRooms, LI
 
 const ZONES = ['walls', 'floor', 'ceiling', 'roof', 'structure'];
 const zonesFor = (type: string) => ZONES.filter((z) => type !== 'apartment' || (z !== 'roof' && z !== 'structure'));
-const BASES = ['envelope', 'partitions', 'finish', 'paint', 'wall_tile', 'floor', 'roof', 'strip_m', 'slab', 'raft', 'basement_wall', 'basement_floor', 'waterproof'];
+const BASES = ['envelope', 'partitions', 'finish', 'paint', 'wall_tile', 'floor', 'roof', 'strip_m', 'slab', 'raft', 'basement_wall', 'basement_floor', 'waterproof', 'window', 'doors_int', 'doors_ext', 'attic'];
 type Form = { type: string; rooms: string; city: string };
 type Prog = { rooms: Room[]; mix: ComplexMix };
 
@@ -226,7 +226,7 @@ export default function Calc() {
   const zoneSum = (z: string) => lines(z).reduce((a: number, l: any) => a + (l.best ? Number(l.best.line_total) : 0), 0);
   const note = (l: any) => (l.notes && l.notes[lang]) || l.note;
   const num = (v: string | number) => Number(v).toLocaleString(lang === 'en' ? 'en-US' : lang === 'uz' ? 'uz-UZ' : 'ru-RU', { maximumFractionDigits: 2 });
-  const unit = (b: string) => (b === 'strip_m' ? 'm' : 'm²');
+  const unit = (b: string) => (b === 'strip_m' ? 'm' : b.startsWith('doors_') ? t('calc.pcs') : 'm²');
   const g = res?.geometry;
   const jk = f.type === 'complex';
   return (

@@ -30,7 +30,7 @@ L = {
            'basis': {'basement_wall': 'Podval devorlari', 'basement_floor': 'Podval plitasi', 'waterproof': 'Gidroizolyatsiya',
                      'paint': 'Bo‘yaladigan devorlar', 'wall_tile': 'Kafel devorlar', 'strip_m': 'Lenta poydevor', 'slab': 'Orayopmalar',
                      'frame': 'Karkas (qavatlar maydoni)', 'raft': 'Plita poydevor', 'envelope': 'Tashqi devorlar', 'partitions': 'Ichki to‘siqlar', 'finish': 'Pardozlanadigan devorlar',
-                     'floor': 'Pol', 'ceiling': 'Shift', 'roof': 'Tom'},
+                     'floor': 'Pol', 'ceiling': 'Shift', 'roof': 'Tom', 'window': 'Derazalar', 'doors_int': 'Ichki eshiklar', 'doors_ext': 'Kirish eshiklari', 'attic': 'Cherdak orayopmasi'},
            'roofs': {'gable': 'ikki qiyali', 'hip': 'to‘rt qiyali', 'mono': 'bir qiyali', 'flat': 'tekis'},
            'no_offer': 'taklif yo‘q', 'goods': 'Tovarlar', 'delivery': 'Yetkazib berish', 'total': 'Jami', 'need': 'kerak',
            'norm': {'standard': 'qurilish normasi', 'staff': 'xodim normasi', 'ai': 'AI normasi (tekshirilmagan)', 'demo': 'demo norma'},
@@ -53,7 +53,7 @@ L = {
            'basis': {'basement_wall': 'Стены подвала', 'basement_floor': 'Плита подвала', 'waterproof': 'Гидроизоляция',
                      'paint': 'Стены под покраску', 'wall_tile': 'Стены под плитку', 'strip_m': 'Ленточный фундамент', 'slab': 'Перекрытия',
                      'frame': 'Каркас (площадь этажей)', 'raft': 'Фундаментная плита', 'envelope': 'Наружные стены', 'partitions': 'Перегородки', 'finish': 'Стены под отделку',
-                     'floor': 'Пол', 'ceiling': 'Потолок', 'roof': 'Кровля'},
+                     'floor': 'Пол', 'ceiling': 'Потолок', 'roof': 'Кровля', 'window': 'Окна', 'doors_int': 'Межкомнатные двери', 'doors_ext': 'Входные двери', 'attic': 'Чердачное перекрытие'},
            'roofs': {'gable': 'двускатная', 'hip': 'вальмовая', 'mono': 'односкатная', 'flat': 'плоская'},
            'no_offer': 'нет предложения', 'goods': 'Товары', 'delivery': 'Доставка', 'total': 'Итого', 'need': 'нужно',
            'norm': {'standard': 'строительная норма', 'staff': 'норма сотрудника', 'ai': 'норма ИИ (не проверена)', 'demo': 'демо-норма'},
@@ -76,7 +76,7 @@ L = {
            'basis': {'basement_wall': 'Basement walls', 'basement_floor': 'Basement slab', 'waterproof': 'Waterproofing',
                      'paint': 'Painted walls', 'wall_tile': 'Tiled walls', 'strip_m': 'Strip foundation', 'slab': 'Floor slabs',
                      'frame': 'Frame (floor area)', 'raft': 'Raft foundation', 'envelope': 'External walls', 'partitions': 'Partitions', 'finish': 'Wall finish',
-                     'floor': 'Floor', 'ceiling': 'Ceiling', 'roof': 'Roof'},
+                     'floor': 'Floor', 'ceiling': 'Ceiling', 'roof': 'Roof', 'window': 'Windows', 'doors_int': 'Interior doors', 'doors_ext': 'Entrance doors', 'attic': 'Attic floor'},
            'roofs': {'gable': 'gable', 'hip': 'hip', 'mono': 'mono-pitch', 'flat': 'flat'},
            'no_offer': 'no offer', 'goods': 'Goods', 'delivery': 'Delivery', 'total': 'Total', 'need': 'needed',
            'norm': {'standard': 'building norm', 'staff': 'staff norm', 'ai': 'AI norm (not verified)', 'demo': 'demo norm'},
@@ -114,14 +114,15 @@ def content(obj, res, lang):
     if obj.type != 'apartment':
         roof = t['roofs'].get(g['roof_type'], g['roof_type'])
         info.append((t['roof'], roof if g['roof_type'] == 'flat' else '%s, %s°' % (roof, g['roof_pitch'])))
-    bases = [(t['roof_area'] if k == 'roof' else t['basis'][k], f"{num(v)} {'m' if k == 'strip_m' else 'm²'}")
+    unit_of = {'strip_m': 'm', 'doors_int': 'pcs', 'doors_ext': 'pcs'}
+    bases = [(t['roof_area'] if k == 'roof' else t['basis'][k], f"{num(v)} {unit_of.get(k, 'm²')}")
              for k, v in g['bases'].items() if Decimal(str(v)) > 0 and k not in ('ceiling', 'frame')]
     rows = []
     for i, ln in enumerate(res['lines'], 1):
         b = ln['best']
         name = ln['category_names'].get(lang) or ln['category_names']['ru']
         note = (ln.get('notes') or {}).get(lang) or ln.get('note') or ''
-        unit = 'm' if ln.get('basis_unit') == 'm' else 'm²'
+        unit = {'m': 'm', 'pcs': 'pcs'}.get(ln.get('basis_unit'), 'm²')
         calc = f"{t['basis'].get(ln['basis'], ln['basis'])}: {num(ln['basis_area'])} {unit} × {ln['per_m2']} = {num(ln['need'])} {ln['need_unit']}"
         rows.append({
             'n': str(i), 'zone': t['zone'].get(ln['zone'], ln['zone']), 'material': name, 'note': note,

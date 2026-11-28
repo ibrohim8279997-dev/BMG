@@ -19,6 +19,9 @@ CATS = [
     ('roofing', 'Tom yopish', 'Кровля', 'Roofing'), ('drywall', 'Gipsokarton', 'Гипсокартон', 'Drywall'),
     ('concrete', 'Beton', 'Бетон', 'Concrete'), ('rebar', 'Armatura', 'Арматура', 'Rebar'),
     ('waterproofing', 'Gidroizolyatsiya', 'Гидроизоляция', 'Waterproofing'),
+    ('sand', 'Qum', 'Песок', 'Sand'), ('gravel', 'Shag‘al', 'Щебень', 'Gravel'),
+    ('insulation', 'Issiqlik izolyatsiyasi', 'Утеплитель', 'Insulation'),
+    ('window', 'Derazalar', 'Окна', 'Windows'), ('door', 'Eshiklar', 'Двери', 'Doors'),
 ]
 
 # DRAFT texts: structure only. A lawyer must review and replace them before launch.

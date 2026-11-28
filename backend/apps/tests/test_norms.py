@@ -286,3 +286,30 @@ class Basement(Base):
         wp = keys['basement_waterproofing']
         self.assertEqual(wp['qty'], str(math.ceil(float(wp['need']) / 10)))  # rolls of 10 m2
         self.assertTrue(res['geometry']['basement'])
+
+
+class Coverage(Base):
+    """Windows, doors, attic insulation, sand and gravel are part of a house estimate when the catalog sells them."""
+    def test_house_has_openings_insulation_sand_gravel(self):
+        s = self.seller()
+        for cat in ('window', 'door', 'insulation', 'sand', 'gravel', 'cement', 'concrete', 'rebar'):
+            self.offer(s, price=1000, stock=10 ** 6, cat=cat, name=f'{cat} x')
+        body = dict(type='house', area=150, floors=1, rooms=4, city='Tashkent', length=12, width=10, floor_height=2.8,
+                    roof_type='gable', roof_pitch=30, zones=['walls', 'floor', 'roof', 'structure'])
+        r = self.api.post('/api/v1/calculate/preview', body, format='json').json()
+        keys = {ln['key'] for ln in r['lines']}
+        self.assertTrue({'windows', 'doors_interior', 'doors_entrance', 'attic_insulation', 'floor_sand', 'strip_gravel'} <= keys, keys)
+        doors = next(ln for ln in r['lines'] if ln['key'] == 'doors_entrance')
+        self.assertEqual(doors['need'], '1')
+        win = next(ln for ln in r['lines'] if ln['key'] == 'windows')
+        self.assertGreater(float(win['need']), 5)
+
+    def test_apartment_gets_interior_doors_only(self):
+        s = self.seller()
+        self.offer(s, price=1000, stock=10 ** 6, cat='door', name='door x')
+        self.offer(s, price=1000, stock=10 ** 6, cat='window', name='window x')
+        r = self.api.post('/api/v1/calculate/preview', dict(type='apartment', area=70, floors=1, rooms=3, city='Tashkent',
+                                                            zones=['walls']), format='json').json()
+        keys = {ln['key'] for ln in r['lines']}
+        self.assertIn('doors_interior', keys)
+        self.assertNotIn('windows', keys)
