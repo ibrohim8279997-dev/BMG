@@ -64,9 +64,17 @@ function Account() {
         <div className="grid">{orders.length === 0 && <p className="muted">{t('orders.empty')}</p>}
           {orders.map((o) => (
             <div className="card" key={o.id}>
-              <h3>#{o.id} <span className="tag">{t(`status.${o.status}`)}</span></h3>
-              <ul>{o.items.map((i: any) => <li key={i.id}>{i.name} × {Number(i.qty)}</li>)}</ul>
+              <h3>#{o.id} <span className="tag">{t(`stage.${o.stage}`)}</span></h3>
+              {o.delivery?.address && <p className="muted small">📍 {o.city}, {o.delivery.address}{o.delivery.delivery_date ? ` · 🗓 ${o.delivery.delivery_date}` : ''}</p>}
+              {o.parts.map((p: any) => (
+                <div key={p.seller_id} className="small" style={{ marginTop: 6 }}>
+                  <strong>{p.seller}</strong> <span className="tag">{t(`stage.${p.stage}`)}</span>
+                  {p.stage === 'new' && p.accept_by && <span className="muted"> · {t('stage.accept_by')} {new Date(p.accept_by).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}</span>}
+                  {p.reject_reason && <span className="muted"> · {t(`reject.${p.reject_reason}`)}</span>}
+                  <ul>{o.items.filter((i: any) => i.seller_id === p.seller_id).map((i: any) => <li key={i.id}>{i.name} × {Number(i.qty)}</li>)}</ul>
+                </div>))}
               <div className="price">{money(o.total, lang)}</div>
+              {Number(o.refunded) > 0 && <p className="ok small">↩ {t('order.refunded')}: {money(o.refunded, lang)}</p>}
               {o.status === 'pending_payment' && <div className="actions">
                 <button className="btn small" onClick={() => act(o.id, 'pay')}>{t('order.pay')} ({money(o.amount_due_online, lang)})</button>
                 <button className="btn small ghost" onClick={() => act(o.id, 'cancel')}>{t('order.cancel')}</button></div>}

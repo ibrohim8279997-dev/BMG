@@ -4,6 +4,7 @@ from django.db import transaction
 from django.http import HttpResponse
 from django.db.models import Count, Min, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -23,8 +24,7 @@ def lang_of(request):
     return q if q in LANGS else 'ru'
 
 
-def live_offers():
-    return Offer.objects.filter(active=True, stock__gt=0, seller__status='approved')
+from .models import live_offers  # noqa: E402  (kept importable from here for existing callers)
 
 
 class Categories(APIView):
@@ -205,7 +205,7 @@ def image_url(p):
 def offer_payload(o):
     return {'id': o.id, 'product': o.product.name, 'category': o.product.category.slug, 'price': str(o.price),
             'stock': str(o.stock), 'cost_price': str(o.cost_price) if o.cost_price is not None else None,
-            'active': o.active}
+            'active': o.active, 'confirmed_at': o.confirmed_at}
 
 
 class MyOffers(APIView):
@@ -214,6 +214,15 @@ class MyOffers(APIView):
     def get(self, request):
         qs = request.user.seller.offers.select_related('product__category').order_by('-updated_at')[:500]
         return Response([offer_payload(o) for o in qs])
+
+
+class MyOffersConfirm(APIView):
+    """The seller confirms all active prices and stock are still right (keeps them visible)."""
+    permission_classes = [IsApprovedSeller]
+
+    def post(self, request):
+        n = Offer.objects.filter(seller=request.user.seller, active=True).update(confirmed_at=timezone.now())
+        return Response({'confirmed': n})
 
 
 class MyOfferDetail(APIView):
@@ -237,6 +246,7 @@ class MyOfferDetail(APIView):
             return Response({'error': 'invalid_request'}, status=400)
         if 'active' in request.data:
             o.active = bool(request.data['active'])
+        o.confirmed_at = timezone.now()
         o.save()
         return Response(offer_payload(o))
 

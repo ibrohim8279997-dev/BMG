@@ -80,13 +80,22 @@ function Offers() {
     setErr(null);
     try { await api(`/api/v1/sellers/me/offers/${o.id}`, { method: 'PATCH', body: { [field]: v } }); load(); } catch (e: any) { setErr(e.error); }
   }
+  const days = (o: any) => Math.floor((Date.now() - new Date(o.confirmed_at).getTime()) / 86400000);
+  const stale = rows.filter((o) => o.active && days(o) >= 5).length;
+  async function confirmAll() {
+    setErr(null);
+    try { await api('/api/v1/sellers/me/offers/confirm', { method: 'POST', body: {} }); load(); } catch (e: any) { setErr(e.error); }
+  }
   return (
     <div className="card table-wrap">
       <ErrorText code={err} />
+      {rows.length > 0 && <div className={stale ? 'notice' : 'muted small'} style={{ marginBottom: 12 }}>
+        {stale ? t('offers.stale_warn').replace('{n}', String(stale)) : t('offers.fresh_hint')}{' '}
+        <button className="btn small" onClick={confirmAll}>👌 {t('offers.confirm_all')}</button></div>}
       {rows.length === 0 ? <p className="muted">{t('offers.empty')}</p> : (
         <table><thead><tr><th>{t('calc.material')}</th><th>{t('product.price')}</th><th>{t('product.stock')}</th><th>{t('offers.cost')}</th><th /></tr></thead>
           <tbody>{rows.map((o) => (
-            <tr key={o.id}><td>{o.product}<div className="muted small">{o.category}</div></td>
+            <tr key={o.id}><td>{o.product}<div className="muted small">{o.category} · <span className={days(o) >= 5 ? 'error' : ''}>{t('offers.age').replace('{n}', String(days(o)))}</span></div></td>
               {['price', 'stock', 'cost_price'].map((f) => (
                 <td key={f}><input style={{ minWidth: 90 }} defaultValue={o[f] ?? ''} onBlur={(e) => e.target.value !== (o[f] ?? '') && save(o, f, e.target.value)} aria-label={f} /></td>))}
               <td><button className="btn ghost small" onClick={async () => { await api(`/api/v1/sellers/me/offers/${o.id}`, { method: 'PATCH', body: { active: !o.active } }); load(); }}>{o.active ? t('offers.on') : t('offers.off')}</button></td></tr>))}
@@ -162,16 +171,31 @@ function Orders() {
   const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => api('/api/v1/sellers/me/orders').then(setRows).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
-  async function fulfill(id: number) {
-    try { await api(`/api/v1/sellers/me/orders/${id}/fulfill`, { method: 'POST', body: {} }); load(); } catch (e: any) { setErr(e.error); }
+  async function act(id: number, action: string, body: any = {}) {
+    setErr(null);
+    try { await api(`/api/v1/sellers/me/orders/${id}/${action}`, { method: 'POST', body }); load(); } catch (e: any) { setErr(e.error); }
   }
+  const lang = useLang();
+  const d = (o: any) => o.delivery || {};
   return (
     <div className="grid">{rows.length === 0 && <p className="muted">{t('orders.empty')}</p>}
       {rows.map((o) => (
-        <div className="card" key={o.id}><h3>#{o.id} <span className="tag">{t(`status.${o.status}`)}</span></h3>
-          <p className="muted small">{o.city} · {t(`order.mode_${o.payment_mode}`)}</p>
+        <div className="card" key={o.id}><h3>#{o.id} <span className="tag">{t(`stage.${o.stage}`)}</span></h3>
+          {o.stage === 'new' && o.accept_by && <p className="notice small">⏰ {t('stage.accept_by')} {new Date(o.accept_by).toLocaleString(lang, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</p>}
+          <p className="small">📍 {o.city}, {d(o).address}{d(o).landmark ? ` (${d(o).landmark})` : ''}{d(o).floor != null ? ` · ${d(o).floor} ${t('addr.floor').toLowerCase()}` : ''}{d(o).unloading ? ` · ${t('addr.unloading')}` : ''}</p>
+          {d(o).lat && <p className="small"><a href={`https://yandex.uz/maps/?pt=${d(o).lng},${d(o).lat}&z=17&l=map`} target="_blank" rel="noopener noreferrer">🗺 {t('addr.open_map')}</a></p>}
+          <p className="muted small">🗓 {d(o).delivery_date || t('addr.asap')}{d(o).delivery_slot ? ` · ${t(`addr.slot_${d(o).delivery_slot}`)}` : ''}{d(o).contact_phone ? ` · 📞 ${d(o).contact_phone}` : ''} · {t(`order.mode_${o.payment_mode}`)}</p>
+          {d(o).comment && <p className="small">💬 {d(o).comment}</p>}
           <ul>{o.items.map((i: any) => <li key={i.id}>{i.name} × {Number(i.qty)} {i.fulfilled && '✓'}</li>)}</ul>
-          {o.status === 'paid' && <button className="btn small" onClick={() => fulfill(o.id)}>{t('orders.fulfill')}</button>}</div>))}
+          {o.reject_reason && <p className="muted small">{t(`reject.${o.reject_reason}`)}</p>}
+          {o.status === 'paid' && <div className="actions">
+            {o.stage === 'new' && <button className="btn small" onClick={() => act(o.id, 'accept')}>✅ {t('orders.accept')}</button>}
+            {['new', 'accepted'].includes(o.stage) && <button className="btn small ghost" onClick={() => act(o.id, 'ship')}>🚚 {t('orders.ship')}</button>}
+            {['new', 'accepted', 'shipping'].includes(o.stage) && <button className="btn small ghost" onClick={() => act(o.id, 'fulfill')}>📦 {t('orders.fulfill')}</button>}
+            {['new', 'accepted'].includes(o.stage) && <>
+              <button className="btn small ghost" onClick={() => confirm(t('orders.reject_confirm')) && act(o.id, 'reject', { reason: 'out_of_stock' })}>❌ {t('reject.out_of_stock')}</button>
+              <button className="btn small ghost" onClick={() => confirm(t('orders.reject_confirm')) && act(o.id, 'reject', { reason: 'cannot_deliver' })}>❌ {t('reject.cannot_deliver')}</button></>}
+          </div>}</div>))}
       <ErrorText code={err} />
     </div>
   );

@@ -6,7 +6,7 @@ from django.db.models import F, Sum
 from django.utils import timezone
 
 from apps.accounting import deals
-from apps.catalog.models import Offer
+from apps.catalog.models import Offer, is_live
 from apps.crm import events as crm
 from apps.core.models import Setting
 from apps.payments import wallet
@@ -61,9 +61,10 @@ def cancel_unpaid(order_id, user=None, reason='client_cancelled'):
 
 
 @transaction.atomic
-def create_order(user, city, mode, buyer=None):
+def create_order(user, city, mode, buyer=None, address=None):
     """Everything (prices, stock, delivery, fee) is computed here from the database, never from the client.
-    buyer: {'type': 'individual'|'legal', 'inn', 'name'} - requisites for the seller's invoice (legal entities)."""
+    buyer: {'type': 'individual'|'legal', 'inn', 'name'} - requisites for the seller's invoice (legal entities).
+    address: already validated delivery-address fields (views.clean_delivery)."""
     if mode not in ('full', 'cash'):
         raise OrderError('invalid_request')
     buyer = buyer or {}
@@ -87,7 +88,8 @@ def create_order(user, city, mode, buyer=None):
     for c in cart:
         o = offers[c.offer_id]
         # no orders for a seller whose agency contract BMG has not confirmed
-        if not o.active or o.seller.status != 'approved' or not o.seller.contract_ok or o.stock < c.qty or c.qty <= 0:
+        if not o.active or o.seller.status != 'approved' or not o.seller.contract_ok or o.stock < c.qty or c.qty <= 0 \
+                or not is_live(o):
             raise OrderError('offer_unavailable')
         if o.seller_id not in delivery_by_seller:
             rule = next((r for r in o.seller.delivery_rules.all() if r.region.strip().lower() == city_l), None)
@@ -115,7 +117,7 @@ def create_order(user, city, mode, buyer=None):
         client=user, city=city, payment_mode=mode, goods_total=q(goods), delivery_total=q(delivery), total=total,
         prepayment=prepay, amount_due_online=due, commission_total=sum((i['commission_amount'] for i in items), Decimal('0')),
         status='pending_payment' if due > 0 else 'paid', buyer_type=btype, buyer_inn=binn, buyer_name=bname,
-        paid_at=None if due > 0 else timezone.now())
+        paid_at=None if due > 0 else timezone.now(), **(address or {}))
     for i in items:
         o = i['offer']
         o.stock -= i['qty']
@@ -125,6 +127,8 @@ def create_order(user, city, mode, buyer=None):
     if order.status == 'paid':
         deals.create_deals(order)
         crm.emit(order, 'order.created')     # nothing to pay online: the order is placed (confirmed) right away
+        from .lifecycle import on_paid
+        on_paid(order)
     return order
 
 
@@ -144,6 +148,8 @@ def pay_order(user, order_id):
     deals.create_deals(order)      # amounts are fixed now, with the settings in force today
     crm.emit(order, 'order.created')   # placed = paid; the CRM opens the deal
     crm.emit(order, 'order.paid')
+    from .lifecycle import on_paid
+    on_paid(order)
     return order
 
 
@@ -211,9 +217,12 @@ def fulfill(order_id, seller):
     gross, commission, items = seller_gross(order, seller)
     if not items:
         raise OrderError('not_found')
+    if any(i.seller_status == 'rejected' for i in items):
+        raise OrderError('invalid_state')
+    now = timezone.now()
     for i in items:
-        i.fulfilled = True
-        i.save(update_fields=['fulfilled'])
+        i.fulfilled, i.seller_status, i.accepted_at = True, 'delivered', i.accepted_at or now
+        i.save(update_fields=['fulfilled', 'seller_status', 'accepted_at'])
     deals.mark_delivered(order, seller)
     if order.payment_mode == 'cash' and not any(i.credited for i in items):
         # cash goes straight to the seller; BMG's cash commission (a setting, 0 by default) becomes the seller's debt,
@@ -225,7 +234,7 @@ def fulfill(order_id, seller):
         for i in items:
             i.credited = True
             i.save(update_fields=['credited'])
-    if all(i.fulfilled for i in order.items.all()):
+    if all(i.fulfilled or i.seller_status == 'rejected' for i in order.items.all()):
         order.status = 'completed'
         order.completed_at = timezone.now()
         order.save(update_fields=['status', 'completed_at'])
@@ -250,11 +259,12 @@ def refund_order(order_id, fault, staff_user):
     BMG fault: full refund, due in 3 business days (+1 spare)."""
     order = Order.objects.select_for_update().get(pk=order_id)
     if fault not in ('client', 'seller', 'bmg') or order.status in ('pending_payment', 'cancelled') \
-            or order.refunds.exists() or order.amount_paid <= 0:
+            or order.refunds.filter(seller__isnull=True).exists() or order.amount_paid <= 0:
         raise OrderError('invalid_state')
     if fault == 'client' and order.status == 'completed':
         raise OrderError('invalid_state')
-    paid = order.amount_paid
+    # parts already returned when a seller rejected are not refunded twice
+    paid = order.amount_paid - (order.refunds.aggregate(s=Sum('amount'))['s'] or Decimal('0'))
     amount = max(Decimal('0'), paid - min(order.prepayment, paid)) if fault == 'client' else paid
     due = reserve = None
     if fault == 'bmg':

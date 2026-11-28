@@ -1,6 +1,8 @@
 import re
+from datetime import timedelta
 
 from django.db import models
+from django.utils import timezone
 
 
 class Category(models.Model):
@@ -49,9 +51,25 @@ class Offer(models.Model):
     cost_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     active = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # last time the seller set or confirmed price and stock (edit, import, Telegram "unchanged"); stale offers hide
+    confirmed_at = models.DateTimeField(default=timezone.now, db_index=True)
 
     class Meta:
         unique_together = [('product', 'seller')]
+
+
+def live_offers():
+    """Offers a client may see and order: active, in stock, approved seller, price confirmed recently."""
+    from apps.core.models import Setting
+    qs = Offer.objects.filter(active=True, stock__gt=0, seller__status='approved')
+    days = int(Setting.get('offer_stale_hide_days') or 0)
+    if days > 0:
+        qs = qs.filter(confirmed_at__gte=timezone.now() - timedelta(days=days))
+    return qs
+
+
+def is_live(offer):
+    return live_offers().filter(pk=offer.pk).exists()
 
 
 class PriceImport(models.Model):

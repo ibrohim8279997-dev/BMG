@@ -16,6 +16,11 @@ class Setting(models.Model):
         'seller_identity_check': False,     # off by default
         'default_commission_percent': 3,    # BMG agent fee, % of the deal; a seller may have its own rate
         'order_payment_ttl_minutes': 60,    # unpaid orders are cancelled after this and their stock returns (0 = never)
+        'seller_accept_minutes': 120,       # working minutes a seller has to accept a paid order (0 = no deadline)
+        'work_hour_start': 9,               # Tashkent working hours for that deadline
+        'work_hour_end': 19,
+        'offer_stale_remind_days': 5,       # seller is asked in Telegram to confirm prices not updated this long
+        'offer_stale_hide_days': 7,         # offers not confirmed this long are hidden from the site (0 = never)
         'max_open_unpaid_orders': 3,        # per client; blocks reserving a seller's whole stock with unpaid orders
         'delivery_cost_max': 5000000,       # UZS per delivery rule: delivery is not commissioned, so it is capped
         'ai_daily_calls_per_user': 300,     # AI calls per user per day (0 = no cap); staff are not capped

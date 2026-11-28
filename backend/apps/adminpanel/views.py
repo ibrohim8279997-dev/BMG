@@ -338,7 +338,9 @@ SETTING_TYPES = {'prepayment_percent': (int, float), 'prepayment_min_order_sum':
                  'large_object_area': (int, float),
                  'bypass_check_days': (int,), 'order_payment_ttl_minutes': (int,), 'max_open_unpaid_orders': (int,),
                  'delivery_cost_max': (int, float), 'ai_daily_calls_per_user': (int,), 'ai_daily_calls_total': (int,),
-                 'phone_reveals_per_day': (int,), 'support_phone': (str,), 'support_telegram': (str,), 'support_email': (str,)}
+                 'phone_reveals_per_day': (int,), 'support_phone': (str,), 'support_telegram': (str,), 'support_email': (str,),
+                 'prepayment_first_order_free': (bool,), 'seller_accept_minutes': (int,), 'work_hour_start': (int,),
+                 'work_hour_end': (int,), 'offer_stale_remind_days': (int,), 'offer_stale_hide_days': (int,)}
 
 
 class Settings(AdminBase):
@@ -357,6 +359,10 @@ class Settings(AdminBase):
                     return Response({'error': 'invalid_request', 'field': k}, status=400)
             elif types != (bool,) and not 0 <= v <= (100 if 'percent' in k or k == 'vat_rate' else 10**12):
                 return Response({'error': 'invalid_request', 'field': k}, status=400)
+        h0 = request.data.get('work_hour_start', Setting.get('work_hour_start'))
+        h1 = request.data.get('work_hour_end', Setting.get('work_hour_end'))
+        if not 0 <= h0 < h1 <= 24:          # the acceptance deadline walks working hours: an empty day would never end
+            return Response({'error': 'invalid_request', 'field': 'work_hour_end'}, status=400)
         before = {k: Setting.get(k) for k in request.data}
         for k, v in request.data.items():
             Setting.objects.update_or_create(key=k, defaults={'value': v})

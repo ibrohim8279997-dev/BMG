@@ -50,6 +50,17 @@ class Order(models.Model):
     completed_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     cancel_reason = models.CharField(max_length=40, blank=True)
+    # where and when to deliver (the seller needs more than a city)
+    address = models.CharField(max_length=300, blank=True)
+    landmark = models.CharField(max_length=200, blank=True)          # mo'ljal
+    lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    floor = models.SmallIntegerField(null=True, blank=True)
+    unloading = models.BooleanField(default=False)                   # client asks the seller to unload / carry up
+    delivery_date = models.DateField(null=True, blank=True)
+    delivery_slot = models.CharField(max_length=8, blank=True)       # morning / day / evening
+    contact_phone = models.CharField(max_length=20, blank=True)
+    comment = models.CharField(max_length=500, blank=True)
 
     @property
     def number(self):
@@ -70,6 +81,11 @@ class OrderItem(models.Model):
     delivery_cost = models.DecimalField(max_digits=14, decimal_places=2, default=0)  # once per seller (first item)
     fulfilled = models.BooleanField(default=False)
     credited = models.BooleanField(default=False)
+    # the seller's answer on a paid order: new -> accepted -> shipping -> delivered, or rejected (by seller / timeout)
+    seller_status = models.CharField(max_length=10, default='new', db_index=True)
+    accept_by = models.DateTimeField(null=True, blank=True, db_index=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    reject_reason = models.CharField(max_length=20, blank=True)     # out_of_stock / cannot_deliver / other / timeout
 
     @property
     def line_total(self):
@@ -98,6 +114,8 @@ class Refund(models.Model):
         BMG = 'bmg'
 
     order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name='refunds')
+    seller = models.ForeignKey('sellers.Seller', null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    # seller set: only that seller's part was refunded (the seller rejected or did not answer in time)
     fault = models.CharField(max_length=6, choices=Fault.choices)
     amount = models.DecimalField(max_digits=16, decimal_places=2)
     due_by = models.DateField(null=True, blank=True)            # BMG fault: 3 business days

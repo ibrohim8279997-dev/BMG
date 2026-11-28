@@ -102,7 +102,8 @@ def norms_for(obj_type, zone, user=None, cats=None):
 
 def candidate_offers(category, city):
     cat_ids = [category.id] + list(category.children.values_list('id', flat=True))
-    qs = (Offer.objects.filter(active=True, stock__gt=0, seller__status='approved', product__category_id__in=cat_ids)
+    from apps.catalog.models import live_offers
+    qs = (live_offers().filter(product__category_id__in=cat_ids)
           .select_related('product', 'seller').prefetch_related('seller__delivery_rules').order_by('price'))
     city_l = city.strip().lower()
     out = []

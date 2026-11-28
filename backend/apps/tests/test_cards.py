@@ -106,7 +106,7 @@ class CardTests(Base):
         self.offer(s, price=10000)
         from apps.catalog.models import Offer
         self.api.post('/api/v1/cart', {'offer_id': Offer.objects.get().id, 'qty': 2}, format='json')
-        o = self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'full'}, format='json').data
+        o = self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'full', 'address': 'Chilonzor 1-5'}, format='json').data
         from apps.payments import wallet
         wallet.change(self.u, Decimal('5000'), 'topup')
         with mock.patch('apps.payments.click_card.requests.request', fake):

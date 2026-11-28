@@ -149,7 +149,7 @@ class OrderFlow(Base):
         return self.api.post('/api/v1/cart', {'offer_id': (offer or self.o).id, 'qty': qty}, format='json')
 
     def order(self, mode='full', city='Tashkent'):
-        return self.api.post('/api/v1/orders', {'city': city, 'payment_mode': mode}, format='json')
+        return self.api.post('/api/v1/orders', {'city': city, 'payment_mode': mode, 'address': 'Chilonzor 1-5'}, format='json')
 
     def fund(self, amount):
         wallet.change(self.c, Decimal(amount), 'topup')
@@ -167,7 +167,7 @@ class OrderFlow(Base):
 
     def test_client_cannot_inject_prices(self):
         self.cart(1)
-        r = self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'full', 'total': '1',
+        r = self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'full', 'address': 'Chilonzor 1-5', 'total': '1',
                                              'goods_total': '1', 'prepayment': '0'}, format='json').json()
         self.assertEqual(r['total'], '11000.00')
 
@@ -210,7 +210,7 @@ class OrderFlow(Base):
         self.assertEqual(self.cart(999).status_code, 400)                  # more than stock
         self.cart(1)
         self.assertEqual(self.order(city='Nukus').json()['error'], 'no_delivery_to_city')
-        self.assertEqual(self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'x'}, format='json').status_code, 400)
+        self.assertEqual(self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'x', 'address': 'Chilonzor 1-5'}, format='json').status_code, 400)
 
     def test_no_oversell(self):
         self.cart(40)

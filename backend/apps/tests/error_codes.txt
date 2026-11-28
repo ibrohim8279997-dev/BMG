@@ -47,3 +47,6 @@ too_many_unpaid_orders
 type_not_allowed
 use_admin_login
 weak_password
+not_registered
+address_required
+invalid_delivery_date

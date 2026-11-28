@@ -21,7 +21,7 @@ INSTALLED_APPS = [
     'apps.core', 'apps.accounts', 'apps.audit', 'apps.uploads', 'apps.sellers',
     'apps.catalog', 'apps.ai', 'apps.calculator', 'apps.payments', 'apps.orders',
     'apps.support',
-    'apps.accounting', 'apps.crm', 'apps.adminpanel',
+    'apps.accounting', 'apps.crm', 'apps.adminpanel', 'apps.notify',
 ]
 
 MIDDLEWARE = [

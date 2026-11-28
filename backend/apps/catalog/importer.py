@@ -2,6 +2,7 @@ import io
 import re
 from decimal import Decimal, InvalidOperation
 
+from django.utils import timezone
 from openpyxl import load_workbook
 
 from apps.ai import service as ai
@@ -124,7 +125,8 @@ def process(imp, data, user):
             defaults={'name': name, 'unit': str(cell(r, 'unit') or '')[:20]})
         _, was_created = Offer.objects.update_or_create(
             product=product, seller=imp.seller,
-            defaults={'price': price, 'stock': stock, 'cost_price': cost if cost and cost > 0 else None, 'active': True})
+            defaults={'price': price, 'stock': stock, 'cost_price': cost if cost and cost > 0 else None, 'active': True,
+                      'confirmed_at': timezone.now()})
         created += was_created
         updated += not was_created
         product_ids.append(product.id)

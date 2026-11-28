@@ -1,0 +1,24 @@
+"""Outbox of messages to users (Telegram). Written in the same transaction as the change it reports, sent after
+commit; failed rows are retried by `manage.py order_timers`. Text is stored as sent, for support and audit."""
+from django.conf import settings
+from django.db import models
+
+
+class Notification(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'pending'
+        SENT = 'sent'
+        FAILED = 'failed'        # retries exhausted
+        SKIPPED = 'skipped'      # the user has no Telegram chat linked
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications')
+    kind = models.CharField(max_length=40)
+    text = models.TextField()
+    buttons = models.JSONField(default=list, blank=True)      # Telegram inline keyboard rows
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.PENDING, db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-id']

@@ -158,6 +158,21 @@ def mark_paid_out(deal_ids, staff, ref):
 
 
 @transaction.atomic
+def refund_seller(order, seller, staff=None):
+    """One seller's part refunded (seller rejected / did not answer): that deal alone gets the refund treatment.
+    Returns the deal's held amount (what the client paid for this part), or None when there is no open deal."""
+    from . import documents
+    d = Deal.objects.select_for_update().filter(order=order, seller=seller).first()
+    if d is None or d.status == Deal.Status.REFUNDED:
+        return None
+    for doc in d.documents.filter(status__in=['posted', 'draft']).exclude(kind='storno'):
+        documents.storno(doc, staff, reason='refund')
+    d.status, d.refunded_at = Deal.Status.REFUNDED, timezone.now()
+    d.save(update_fields=['status', 'refunded_at'])
+    return d.held
+
+
+@transaction.atomic
 def refund(order, staff):
     """Order refunded: every deal becomes 'refunded' and each posted document gets a storno. Nothing is deleted."""
     from . import documents

@@ -7,7 +7,9 @@ export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (LANGS.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`))) {
     const nonce = makeNonce();
-    const csp = buildCsp(nonce, { dev: process.env.NODE_ENV !== 'production', google: !!process.env.GOOGLE_CLIENT_ID, captcha: !!process.env.TURNSTILE_SITE_KEY });
+    const yandex = !!process.env.YANDEX_MAPS_API_KEY && /^\/(uz|ru|en)\/cart\/?$/.test(pathname);
+    const csp = buildCsp(nonce, { dev: process.env.NODE_ENV !== 'production', google: !!process.env.GOOGLE_CLIENT_ID,
+      captcha: !!process.env.TURNSTILE_SITE_KEY, yandex });
     const headers = new Headers(req.headers);
     headers.set('x-nonce', nonce);
     headers.set('Content-Security-Policy', csp);
