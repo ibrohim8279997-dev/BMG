@@ -97,6 +97,8 @@ def _seller_items(order, seller):
 
 def on_paid(order):
     """Called inside the transaction that made the order paid: start each seller's clock and tell everyone."""
+    from apps.core.models import track
+    track('order_paid', user=order.client, total=str(order.total))
     deadline = accept_deadline(order.paid_at)
     order.items.update(accept_by=deadline)
     sellers = {}

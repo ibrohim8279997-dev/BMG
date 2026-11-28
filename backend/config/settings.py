@@ -95,7 +95,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'anon': '120/min', 'user': '300/min', 'login_code': '10/hour', 'login_verify': '30/hour',
         'ai': '20/min', 'calc_preview': '30/min', 'apply': '10/hour', 'admin_login': '10/hour', 'reveal': '30/hour', 'upload': '30/hour', 'card': '60/hour',
-        'import_view': '30/min',
+        'import_view': '30/min', 'events': '120/min',
         'crm_read': env('CRM_READ_RATE', default='120/min'),
     },
     'NUM_PROXIES': env.int('NUM_PROXIES', default=0),  # number of reverse proxies in front

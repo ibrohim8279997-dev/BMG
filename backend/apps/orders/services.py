@@ -145,6 +145,8 @@ def create_order(user, city, mode, buyer=None, address=None):
         o.save(update_fields=['stock'])
         OrderItem.objects.create(order=order, **i)
     CartItem.objects.filter(user=user).delete()
+    from apps.core.models import track
+    track('order_created', user=user, total=str(order.total))
     if order.status == 'paid':
         deals.create_deals(order)
         crm.emit(order, 'order.created')     # nothing to pay online: the order is placed (confirmed) right away

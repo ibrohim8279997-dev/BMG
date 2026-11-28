@@ -187,3 +187,26 @@ class Frozen(Base):
         from apps.crm import sender
         with override_settings(CRM_BASE_URL='https://crm.example', CRM_API_KEY='k', CRM_WEBHOOK_SECRET='s'):
             self.assertEqual(sender.process_due(), 0)
+
+
+class FunnelEvents(Base):
+    def test_client_steps_validated_and_hashed_server_steps_recorded(self):
+        from apps.core.events import funnel
+        from apps.core.models import Event
+        sid = 'a' * 32
+        self.assertEqual(self.api.post('/api/v1/events', {'name': 'calc_started', 'sid': sid}, format='json').status_code, 204)
+        self.api.post('/api/v1/events', {'name': 'calc_started', 'sid': sid}, format='json')
+        for bad in ({'name': 'order_paid', 'sid': sid}, {'name': 'calc_done', 'sid': 'x'}, {'name': 'hack', 'sid': sid}):
+            self.assertEqual(self.api.post('/api/v1/events', bad, format='json').status_code, 400)
+        e = Event.objects.get(name='calc_started', pk=Event.objects.first().pk)
+        self.assertNotEqual(e.actor, sid)                     # stored hashed
+        c, s = self.user(), self.seller()
+        o = self.offer(s)
+        from apps.orders.models import CartItem
+        CartItem.objects.create(user=c, offer=o, qty=1)
+        self.login(c)
+        self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'full', 'address': 'Chilonzor 1'}, format='json')
+        f = {x['step']: x for x in funnel(30)['steps']}
+        self.assertEqual((f['calc_started']['actors'], f['order_created']['actors']), (1, 1))
+        self.assertEqual(f['order_paid']['actors'], 0)        # placed, not paid yet
+        self.assertEqual(f['order_created']['from_start'], 100.0)

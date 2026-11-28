@@ -5,6 +5,7 @@ import AddressForm, { Address, addressBody, emptyAddress } from '@/components/Ad
 import { ErrorText, RequireAuth } from '@/components/Bits';
 import { useLang, useT } from '@/components/Providers';
 import { api, money } from '@/lib/api';
+import { track } from '@/lib/track';
 
 export default function CartPage() {
   return <RequireAuth role="client"><Cart /></RequireAuth>;
@@ -24,7 +25,9 @@ function Cart() {
     try { const a = JSON.parse(localStorage.getItem('bmg.addr') || 'null'); if (a) setAddr({ ...emptyAddress, ...a, delivery_date: '' }); } catch { /* none */ }
   }, []);
   const load = useCallback(async () => {
-    setItems(await api('/api/v1/cart'));
+    const rows = await api('/api/v1/cart');
+    if (rows.length) track('checkout_open');
+    setItems(rows);
     setWallet(await api('/api/v1/wallet'));
   }, []);
   useEffect(() => { load().catch(() => {}); }, [load]);

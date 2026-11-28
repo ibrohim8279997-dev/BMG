@@ -43,6 +43,7 @@ urlpatterns = [
     path('analytics/revenue', r.Revenue.as_view()),
     path('analytics/sellers', r.SellerQuality.as_view()),
     path('analytics/bypass', r.BypassFlags.as_view()),
+    path('analytics/funnel', r.Funnel.as_view()),
     path('reviews', r.AdminReviews.as_view()),
     path('reviews/<int:pk>', r.AdminReviews.as_view()),
     path('export/<slug:kind>', r.Export.as_view()),

@@ -12,6 +12,7 @@ import { useAuth, useLang, useT } from '@/components/Providers';
 import { api, downloadFile, money } from '@/lib/api';
 import { objectTypes, useFeatures } from '@/lib/features';
 import { LOCALE } from '@/i18n';
+import { track } from '@/lib/track';
 import { clearPending, loginUrl, peekPending, savePending } from '@/lib/pending';
 import { clamp, DEFAULT_DESIGN, Design, designFromArea, geometryPayload, LIMITS, loadDesign, ROOFS, saveDesign } from '@/lib/house/design';
 import { basementRooms, ComplexMix, complexTotals, DEFAULT_MIX, defaultRooms, LIVING, newRoom, Room, ROOM_TYPES, RoomType } from '@/lib/house/program';
@@ -157,7 +158,9 @@ export default function Calc() {
       if (isClient) { if (!o?.id || sig !== s) { o = await api('/api/v1/objects', { body }); setSig(s); } }
       else o = {};
       setObj(o);
+      track('calc_started', { type: String(body?.type || '') });
       setRes(await (o.id ? api(`/api/v1/objects/${o.id}/calculate`, { body: { zones: zs } }) : api('/api/v1/calculate/preview', { body: { ...body, zones: zs } })));
+      track('calc_done', { type: String(body?.type || '') });
       ok = true;
     } catch (e: any) { setErr(e.error); }
     setBusy(false);
@@ -197,6 +200,7 @@ export default function Calc() {
     return ok;
   }
   async function addAll() {
+    track('add_to_cart');
     if (!me) {   // guest: park the estimate, log in, come back and add it
       savePending({ kind: 'calc', form: f, design, zones, res, program: prog });
       return router.push(loginUrl(lang, `/${lang}/calculator?resume=1`));

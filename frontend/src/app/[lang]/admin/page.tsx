@@ -51,7 +51,7 @@ type Nav = [tab: string, perm: string, icon: string];
 const GROUPS: [string, Nav[]][] = [
   ['main', [['home', '', 'grid']]],
   ['people', [['sellers', 'sellers', 'users'], ['imports', 'catalog', 'box'], ['duplicates', 'catalog', 'box'], ['applications', 'sellers', 'file'], ['commission', 'sellers', 'chart'], ['quality', 'sellers', 'star'], ['flags', 'sellers', 'warn']]],
-  ['money', [['orders', 'orders', 'box'], ['payouts', 'finance', 'card'], ['analytics', 'finance', 'chart'], ['reports', 'finance', 'file'], ['model', 'finance', 'calc']]],
+  ['money', [['orders', 'orders', 'box'], ['payouts', 'finance', 'card'], ['analytics', 'finance', 'chart'], ['funnel', 'finance', 'chart'], ['reports', 'finance', 'file'], ['model', 'finance', 'calc']]],
   ['accounting', [['accounting', 'accounting', 'book']]],
   ['support', [['complaints', 'support', 'chat'], ['reviews', 'support', 'star'], ['content', 'catalog', 'file']]],
   ['system', [['settings', 'settings', 'gear'], ['crm', 'settings', 'arrow'], ['roles', 'roles', 'shield'], ['audit', 'audit', 'shield']]],
@@ -121,6 +121,7 @@ function Panel({ me, onLogout, t }: { me: any; onLogout: () => void; t: (k: stri
         {tab === 'audit' && <Audit t={t} />}
         {tab === 'orders' && <Orders t={t} />}
         {tab === 'duplicates' && <Duplicates t={t} />}
+        {tab === 'funnel' && <Funnel t={t} />}
         {tab === 'payouts' && <Payouts t={t} />}
         {tab === 'roles' && <Roles t={t} superuser={me.superuser} />}
         {tab === 'analytics' && <Analytics t={t} />}
@@ -298,6 +299,24 @@ function Orders({ t }: any) {
                 <button className="btn ghost small" onClick={() => courierDone(o.id, p.seller_id)}>{t('admin.courier_done')}</button>}</div>))}</td>
           <td className="actions" style={{ margin: 0 }}>{o.amount_paid !== '0.00' && o.status !== 'cancelled' && ['client', 'seller', 'bmg'].map((f) =>
             <button key={f} className="btn ghost small" onClick={() => confirm(t('admin.refund_confirm')) && refund(o.id, f)}>{t(`fault.${f}`)}</button>)}</td></tr>))}</tbody></table></div>
+  );
+}
+
+function Funnel({ t }: any) {
+  const [days, setDays] = useState(30);
+  const { rows } = useList(`/admin-api/analytics/funnel?days=${days}`);
+  const steps = rows?.steps || [];
+  const top = Math.max(1, ...steps.map((s: any) => s.actors));
+  return (
+    <div className="card">
+      <div className="actions">{[7, 30, 90].map((d) => <button key={d} className={`btn small ${days === d ? '' : 'ghost'}`} onClick={() => setDays(d)}>{t('funnel.days', { n: d })}</button>)}</div>
+      <p className="muted small">{t('funnel.hint')}</p>
+      <table><tbody>{steps.map((s: any) => (
+        <tr key={s.step}><td style={{ width: '30%' }}>{t(`funnel.step.${s.step}`)}</td>
+          <td><div style={{ background: 'var(--accent)', height: 14, borderRadius: 4, width: `${Math.round((100 * s.actors) / top)}%`, minWidth: 2 }} /></td>
+          <td className="n">{s.actors}</td>
+          <td className="n muted small">{s.from_prev != null ? `${s.from_prev}%` : '—'}</td></tr>))}</tbody></table>
+    </div>
   );
 }
 

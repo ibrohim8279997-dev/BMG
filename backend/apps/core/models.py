@@ -75,3 +75,23 @@ class LegalDocument(models.Model):
     class Meta:
         unique_together = [('slug', 'version')]
         ordering = ['slug', '-version']
+
+
+class Event(models.Model):
+    """Funnel step (calculator -> result -> cart -> order -> paid). No IP, no phone: an actor is a hashed random
+    browser id or the user id. Client steps come from the browser; order steps are written by the server."""
+    STEPS = ('calc_started', 'calc_done', 'add_to_cart', 'checkout_open', 'order_created', 'order_paid')
+    name = models.CharField(max_length=20, db_index=True)
+    actor = models.CharField(max_length=64, db_index=True)       # sha256(browser id) or "u<user id>"
+    user = models.ForeignKey('accounts.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    props = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
+def track(name, user=None, actor='', **props):
+    if name not in Event.STEPS:
+        return None
+    if user is not None and not actor:
+        actor = f'u{user.pk}'
+    return Event.objects.create(name=name, user=user, actor=actor[:64] or 'unknown',
+                                props={k: v for k, v in list(props.items())[:5]})
