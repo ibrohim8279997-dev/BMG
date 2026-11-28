@@ -5,6 +5,7 @@ import HouseConfigurator, { FLOORS } from '@/components/HouseConfigurator';
 import ProjectDescribe, { type Fields } from '@/components/ProjectDescribe';
 import RoomsEditor from '@/components/RoomsEditor';
 import ComplexEditor from '@/components/ComplexEditor';
+import ShareEstimate from '@/components/ShareEstimate';
 import { CountUp, Disclaimer, ErrorText, notifyCart } from '@/components/Bits';
 import Icon from '@/components/Icon';
 import { useAuth, useLang, useT } from '@/components/Providers';
@@ -308,6 +309,7 @@ export default function Calc() {
         </div>
       )}
       {res && <div className="export-bar"><span className="muted small">{t('calc.export_hint')}</span>{exportButtons}</div>}
+      {res && <ShareEstimate payload={payload} zones={zones.filter((z) => zonesFor(f.type).includes(z))} />}
       {res && shown.filter((z) => lines(z).length).map((z) => (
         <div key={z} className="card" style={{ marginTop: 16 }}>
           <h2 className="sub">{t(`zone.${z}`)}</h2>

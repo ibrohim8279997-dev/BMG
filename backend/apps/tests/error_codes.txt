@@ -50,3 +50,4 @@ weak_password
 not_registered
 address_required
 invalid_delivery_date
+too_many_shares
