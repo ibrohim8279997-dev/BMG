@@ -1,3 +1,4 @@
+import math
 import json
 import time
 from decimal import Decimal
@@ -14,6 +15,7 @@ from apps.ai import providers, service
 from apps.ai.models import AIUsage
 from apps.audit.models import AuditLog
 from apps.calculator.models import ConsumptionNorm
+from apps.calculator.geometry import geometry
 from apps.calculator.service import zone_area
 from apps.core.models import Setting
 from apps.sellers.models import Seller
@@ -274,7 +276,7 @@ class Calculator(Base):
         d = dict(type='house', area=100, floors=2, rooms=4, city='Tashkent'); d.update(kw)
         return self.api.post('/api/v1/objects', d, format='json')
 
-    def calc(self, oid, zones=('floor',)):
+    def calc(self, oid, zones=('roof',)):   # no roofing category in the test catalog -> AI-researched norms
         return self.api.post(f'/api/v1/objects/{oid}/calculate', {'zones': list(zones)}, format='json')
 
     def test_validation(self):
@@ -283,11 +285,17 @@ class Calculator(Base):
 
     def test_geometry(self):
         from types import SimpleNamespace as N
-        h = N(type='house', area=100, floors=2)
-        self.assertEqual(zone_area(h, 'floor'), 100)
-        self.assertAlmostEqual(zone_area(h, 'walls'), 4 * (50 ** 0.5) * 2.8 * 2)
-        self.assertAlmostEqual(zone_area(h, 'roof'), 62.5)
-        self.assertEqual(zone_area(N(type='apartment', area=60, floors=1), 'roof'), 0)
+        h = geometry(N(type='house', area=100, floors=2, rooms=4))
+        self.assertTrue(h['info']['generated'])                            # no room list: a typical layout
+        self.assertEqual(h['info']['rooms'], 4)
+        self.assertAlmostEqual(h['floor'], sum(r['area'] for r in h['rooms']), places=1)
+        self.assertEqual(h['info']['roof_type'], 'gable')
+        w = math.sqrt(50 / 1.35)
+        self.assertAlmostEqual(h['roof'], (w * 1.35 + 1) * (w + 1) / math.cos(math.radians(30)), places=1)
+        a = geometry(N(type='apartment', area=60, floors=3, rooms=2))
+        self.assertEqual((a['roof'], a['envelope'], a['partitions'], a['slab'], a['info']['floors']), (0, 0, 0, 0, 1))
+        self.assertAlmostEqual(a['floor'], 60, delta=0.5)
+        self.assertEqual(zone_area(N(type='apartment', area=60, floors=1, rooms=2), 'roof'), 0)
 
     def test_ai_norms_cached_and_prices_from_offers(self):
         oid = self.obj().json()['id']
@@ -297,9 +305,12 @@ class Calculator(Base):
         self.assertEqual(m.call_count, 1)                      # cached after first AI call
         self.assertEqual(ConsumptionNorm.objects.count(), 1)   # invalid slug / negative norm dropped
         line = r['lines'][0]
-        self.assertEqual(line['qty'], 50)                       # 100 m2 * 0.5
+        from types import SimpleNamespace as N
+        qty = math.ceil(geometry(N(type='house', area=100, floors=2, rooms=4))['roof'] * 0.5)
+        self.assertEqual(line['qty'], str(qty))                 # roof m2 * 0.5 bag, whole bags
         self.assertEqual(line['best']['unit_price'], '1000.00') # price comes only from the seller offer
-        self.assertEqual((r['goods_total'], r['delivery_total'], r['total']), ('50000.00', '500.00', '50500.00'))
+        self.assertEqual((r['goods_total'], r['delivery_total'], r['total']),
+                         (f'{qty * 1000}.00', '500.00', f'{qty * 1000 + 500}.00'))
         self.assertTrue(r['approximate'])
         self.assertIn('foreman', r['disclaimer']['en'])
         self.assertIn('прораб', r['disclaimer']['ru'])
@@ -349,8 +360,12 @@ class Calculator(Base):
 
     # --- guest preview (no login, nothing saved)
     def preview(self, **kw):
-        d = dict(type='house', area=100, floors=2, rooms=4, city='Tashkent', zones=['floor']); d.update(kw)
+        d = dict(type='house', area=100, floors=2, rooms=4, city='Tashkent', zones=['roof']); d.update(kw)
         return self.api.post('/api/v1/calculate/preview', d, format='json')
+
+    def calc_total(self):
+        from types import SimpleNamespace as N
+        return f"{math.ceil(geometry(N(type='house', area=100, floors=2, rooms=4))['roof'] * 0.5) * 1000 + 500}.00"
 
     def test_preview_works_for_guest_and_saves_nothing(self):
         from apps.calculator.models import ObjectRequest
@@ -358,7 +373,7 @@ class Calculator(Base):
         with mock.patch('apps.ai.service.complete', return_value=self.NORMS):
             r = self.preview()
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()['total'], '50500.00')
+        self.assertEqual(r.json()['total'], self.calc_total())
         self.assertEqual(ObjectRequest.objects.count(), 0)
 
     def test_preview_matches_saved_object_result(self):
@@ -378,14 +393,18 @@ class Calculator(Base):
     GEO = dict(length=12, width=8, floor_height=3, roof_type='gable', roof_pitch=30)
 
     def test_dimensions_drive_the_zone_areas(self):
-        import math
         from types import SimpleNamespace
         o = SimpleNamespace(type='house', area=192, floors=2, rooms=3, city='Tashkent', **self.GEO)
-        self.assertAlmostEqual(zone_area(o, 'walls'), 2 * (12 + 8) * 3 * 2)
-        self.assertAlmostEqual(zone_area(o, 'floor'), 12 * 8 * 2)
-        self.assertAlmostEqual(zone_area(o, 'roof'), 96 / math.cos(math.radians(30)) * 1.08)
+        g = geometry(o)
+        tp = math.tan(math.radians(30))
+        windows = sum(r['area'] / 8 for r in g['rooms'] if r['type'] in ('living', 'bedroom', 'kids', 'office', 'kitchen'))
+        self.assertAlmostEqual(g['roof'], 13 * 9 / math.cos(math.radians(30)), places=1)   # 0.5 m eaves each side
+        self.assertAlmostEqual(g['envelope'], 2 * 20 * 3 * 2 + 8 * 8 * tp / 2 - windows - 0.9 * 2.1, places=0)   # + gable ends
+        self.assertAlmostEqual(g['slab'], 192)
+        self.assertAlmostEqual(zone_area(o, 'walls'), g['envelope'])
         o.roof_type = 'flat'
-        self.assertAlmostEqual(zone_area(o, 'roof'), 96 * 1.03)
+        g = geometry(o)
+        self.assertAlmostEqual(g['roof'], 96 + 40 * 0.3)
 
     def test_dimensions_override_area_and_are_saved(self):
         r = self.obj(area=5, **self.GEO)
@@ -399,7 +418,7 @@ class Calculator(Base):
         with mock.patch('apps.ai.service.complete', return_value=self.NORMS):
             r = self.preview(**self.GEO)
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()['lines'][0]['qty'], 96)     # floor: 192 m2 x 0.5
+        self.assertEqual(r.json()['lines'][0]['qty'], str(math.ceil(13 * 9 / math.cos(math.radians(30)) * 0.5)))
 
     def test_dimensions_are_validated(self):
         self.api.logout()

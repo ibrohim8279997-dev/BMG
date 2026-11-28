@@ -18,6 +18,14 @@ class IsClient(HasRole):
     role = 'client'
 
 
+class IsGuestOrClient(BasePermission):
+    """Buyer-side tools open to visitors who are not logged in; sellers and staff use their own cabinets."""
+
+    def has_permission(self, request, view):
+        u = request.user
+        return not (u and u.is_authenticated) or u.role == 'client'
+
+
 def ip_allowed(request):
     allowed = settings.ADMIN_ALLOWED_IPS
     if not allowed:

@@ -123,3 +123,20 @@
   .cfg-top .cfg-seg button { padding: 5px 9px; }
 }
 @media (prefers-reduced-motion: reduce) { .cfg-panel, .cfg-top, .cfg-stats { transition: none; } .cfg-card.on, .cfg-loading, .cfg-boot, .cfg-boot span { animation: none; } }
+
+/* tablet (721-1024 px): a narrower side panel so the model stays visible next to it */
+@media (min-width: 721px) and (max-width: 1024px) {
+  .cfg { height: min(70vh, 600px); }
+  .cfg-panel { width: 300px; }
+  .cfg.open .cfg-top { right: 324px; }
+  .cfg.open .cfg-stats { right: 324px; }
+  .cfg-hint { max-width: 50%; }
+}
+/* phone: the canvas fits the screen next to the browser bars; stats in one compact row */
+@media (max-width: 720px) {
+  .cfg { height: min(76svh, 640px); min-height: 380px; margin: 14px 0 18px; }
+  .cfg-stats div { padding: 8px 10px; }
+  .cfg-stats dd { font-size: 1rem; }
+  .cfg-top button { min-height: 36px; padding: 6px 11px; }
+  .cfg-tools { flex-wrap: wrap; }
+}

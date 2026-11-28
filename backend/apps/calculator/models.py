@@ -20,6 +20,8 @@ class ObjectRequest(models.Model):
     floor_height = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True)
     roof_type = models.CharField(max_length=8, blank=True, default='')
     roof_pitch = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Room program (calculator/program.py): rooms with type and size, or a JK apartment mix. Empty = typical layout.
+    program = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 

@@ -67,11 +67,11 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
   // geometry: rebuild when a dimension changes (materials are re-applied in the same pass)
   const geo = geometryPayload(d, type);
   // the yard and the generated interior are part of the build, so their settings rebuild too
-  const geoSig = JSON.stringify([geo, d.ground, d.season, d.extras, d.style, d.paint, d.tileMat]);
+  const geoSig = JSON.stringify([geo, d.ground, d.season, d.extras, d.style, d.paint, d.tileMat, !apt && d.basement, d.basementHeight]);
   const lookOf = (k: PartType) => current(k, d, local);
   useEffect(() => {
     const e = eng.current; if (!ready || !e) return;
-    e.build({ ...d, floors: geo.floors }, geo.roof_type as Design['roofType'], lookOf);
+    e.build({ ...d, floors: geo.floors, basement: !apt && d.basement }, geo.roof_type as Design['roofType'], lookOf);
     PART_TYPES.forEach((k) => { painted.current[k] = JSON.stringify(lookOf(k)); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, geoSig]);
@@ -102,11 +102,16 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
     const a = document.createElement('a'); a.href = url; a.download = `bmg-house-${Math.round(d.length)}x${Math.round(d.width)}.png`; a.click();
   };
   const floorsL = Array.from({ length: geo.floors }, (_, i) => `f${i}`);
-  const levels = st.walking ? floorsL : ['', 'foundation', ...floorsL, 'roof'];
+  const levels = st.walking ? floorsL : ['', 'foundation', ...(!apt && d.basement ? ['basement'] : []), ...floorsL, 'roof'];
   const active = (l: string) => (st.walking ? l === `f${st.floor}` : st.level === l);
-  const levelName = (l: string) => (l === '' ? t('cfg.all') : l === 'foundation' ? t('cfg.part.foundation') : l === 'roof' ? t('cfg.roof') : t('cfg.floor_n').replace('{n}', String(Number(l.slice(1)) + 1)));
+  const levelName = (l: string) => (l === '' ? t('cfg.all') : l === 'foundation' ? t('cfg.part.foundation') : l === 'basement' ? t('cfg.basement') : l === 'roof' ? t('cfg.roof') : t('cfg.floor_n').replace('{n}', String(Number(l.slice(1)) + 1)));
   const m = metrics({ ...d, floors: geo.floors });
-  const fmt = (n: number) => n.toLocaleString(lang === 'en' ? 'en-US' : lang === 'uz' ? 'uz-UZ' : 'ru-RU', { maximumFractionDigits: 1 });
+  // formatted by hand: Node and each browser ship different locale data, and the server and client text must match
+  const fmt = (n: number) => {
+    const [i, f] = (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, '').split('.');
+    const en = lang === 'en';
+    return i.replace(/\B(?=(\d{3})+(?!\d))/g, en ? ',' : ' ') + (f ? (en ? '.' : ',') + f : '');
+  };
   const open = !!part || sizeOpen;
   const view: View = st.walking ? 'walk' : st.exploded ? 'cutaway' : 'exterior';
   const setView = (m: View) => {
