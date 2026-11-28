@@ -124,3 +124,24 @@ class PriceImport(models.Model):
     status = models.CharField(max_length=10, default='draft')   # draft / confirmed
     result = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class MergeSuggestion(models.Model):
+    """"These two products are the same": proposed by rules (same folded name) or by AI, decided by staff.
+    Merging moves the source's offers onto the target, so sellers' prices become comparable on one card."""
+    class Status(models.TextChoices):
+        NEW = 'new'
+        MERGED = 'merged'
+        REJECTED = 'rejected'
+
+    source = models.ForeignKey(Product, null=True, on_delete=models.SET_NULL, related_name='+')   # gone once merged
+    source_name = models.CharField(max_length=200)
+    target = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='+')
+    reason = models.CharField(max_length=10)                 # same_key | ai
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.NEW, db_index=True)
+    decided_by = models.ForeignKey('accounts.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [('source', 'target')]

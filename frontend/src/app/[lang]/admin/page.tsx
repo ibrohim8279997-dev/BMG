@@ -50,7 +50,7 @@ function Login({ onDone }: { onDone: () => void }) {
 type Nav = [tab: string, perm: string, icon: string];
 const GROUPS: [string, Nav[]][] = [
   ['main', [['home', '', 'grid']]],
-  ['people', [['sellers', 'sellers', 'users'], ['imports', 'catalog', 'box'], ['applications', 'sellers', 'file'], ['commission', 'sellers', 'chart'], ['quality', 'sellers', 'star'], ['flags', 'sellers', 'warn']]],
+  ['people', [['sellers', 'sellers', 'users'], ['imports', 'catalog', 'box'], ['duplicates', 'catalog', 'box'], ['applications', 'sellers', 'file'], ['commission', 'sellers', 'chart'], ['quality', 'sellers', 'star'], ['flags', 'sellers', 'warn']]],
   ['money', [['orders', 'orders', 'box'], ['payouts', 'finance', 'card'], ['analytics', 'finance', 'chart'], ['reports', 'finance', 'file'], ['model', 'finance', 'calc']]],
   ['accounting', [['accounting', 'accounting', 'book']]],
   ['support', [['complaints', 'support', 'chat'], ['reviews', 'support', 'star'], ['content', 'catalog', 'file']]],
@@ -120,6 +120,7 @@ function Panel({ me, onLogout, t }: { me: any; onLogout: () => void; t: (k: stri
         {tab === 'complaints' && <Complaints t={t} />}
         {tab === 'audit' && <Audit t={t} />}
         {tab === 'orders' && <Orders t={t} />}
+        {tab === 'duplicates' && <Duplicates t={t} />}
         {tab === 'payouts' && <Payouts t={t} />}
         {tab === 'roles' && <Roles t={t} superuser={me.superuser} />}
         {tab === 'analytics' && <Analytics t={t} />}
@@ -297,6 +298,35 @@ function Orders({ t }: any) {
                 <button className="btn ghost small" onClick={() => courierDone(o.id, p.seller_id)}>{t('admin.courier_done')}</button>}</div>))}</td>
           <td className="actions" style={{ margin: 0 }}>{o.amount_paid !== '0.00' && o.status !== 'cancelled' && ['client', 'seller', 'bmg'].map((f) =>
             <button key={f} className="btn ghost small" onClick={() => confirm(t('admin.refund_confirm')) && refund(o.id, f)}>{t(`fault.${f}`)}</button>)}</td></tr>))}</tbody></table></div>
+  );
+}
+
+function Duplicates({ t }: any) {
+  const { rows, err, load, setErr } = useList('/admin-api/catalog/duplicates');
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<any>(null);
+  async function scan() {
+    setErr(null); setBusy(true);
+    try { setFound(await api('/admin-api/catalog/duplicates/scan', { body: {} })); load(); } catch (e: any) { setErr(e.error); }
+    setBusy(false);
+  }
+  async function decide(id: number, action: string) {
+    setErr(null); try { await api(`/admin-api/catalog/duplicates/${id}`, { body: { action } }); load(); } catch (e: any) { setErr(e.error); }
+  }
+  const card = (p: any) => <div><b>{p.name}</b><div className="muted small">{p.category} · {t('dup.offers')}: {p.offers}{p.brand ? ` · ${p.brand}` : ''}</div></div>;
+  return (
+    <div className="card"><ErrorText code={err} />
+      <p className="muted small">{t('dup.hint')}</p>
+      <button className="btn" disabled={busy} onClick={scan}>{busy ? '…' : t('dup.scan')}</button>
+      {found && <span className="small"> {t('dup.found')}: {found.same_key + found.ai}</span>}
+      {rows && rows.length === 0 && <p className="adm-empty">{t('admin.empty')}</p>}
+      <div className="table-wrap"><table><tbody>{rows?.map((d: any) => (
+        <tr key={d.id}><td>{card(d.source)}</td><td>→</td><td>{card(d.target)}</td>
+          <td><span className="tag">{t(`dup.reason.${d.reason}`)}</span></td>
+          <td className="actions" style={{ margin: 0 }}>
+            <button className="btn small" onClick={() => confirm(t('dup.merge_confirm')) && decide(d.id, 'merge')}>{t('dup.merge')}</button>
+            <button className="btn ghost small" onClick={() => decide(d.id, 'reject')}>{t('dup.reject')}</button></td></tr>))}</tbody></table></div>
+    </div>
   );
 }
 

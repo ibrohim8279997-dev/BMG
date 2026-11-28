@@ -4,6 +4,9 @@ from . import accounting as a
 from . import crm as c
 from . import finance as f
 from . import imports as im
+from . import orders as o
+from . import settings_admin as st
+from . import catalog_admin as ca
 from . import reports as r
 from . import views as v
 
@@ -22,10 +25,13 @@ urlpatterns = [
     path('complaints', v.Complaints.as_view()),
     path('complaints/<int:pk>', v.ComplaintDetail.as_view()),
     path('audit', v.Audit.as_view()),
-    path('settings', v.Settings.as_view()),
-    path('orders', v.AdminOrders.as_view()),
-    path('orders/<int:pk>/refund', v.AdminRefund.as_view()),
-    path('orders/<int:pk>/courier-delivered', v.AdminCourierDelivered.as_view()),
+    path('settings', st.Settings.as_view()),
+    path('orders', o.AdminOrders.as_view()),
+    path('orders/<int:pk>/refund', o.AdminRefund.as_view()),
+    path('orders/<int:pk>/courier-delivered', o.AdminCourierDelivered.as_view()),
+    path('catalog/duplicates', ca.Duplicates.as_view()),
+    path('catalog/duplicates/scan', ca.DuplicateScan.as_view()),
+    path('catalog/duplicates/<int:pk>', ca.DuplicateDecide.as_view()),
     path('payouts', v.Payouts.as_view()),
     path('payouts/<int:pk>', v.Payouts.as_view()),
     path('ai-usage', v.AIUsageView.as_view()),
