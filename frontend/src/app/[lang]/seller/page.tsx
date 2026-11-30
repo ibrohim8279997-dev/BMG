@@ -232,7 +232,28 @@ function Analytics() {
       <div className="row"><div><input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label={t('wallet.amount')} /></div>
         <div style={{ flex: '0 0 auto' }}><button className="btn" disabled={!amount} onClick={payout}>{t('analytics.request_payout')}</button></div></div>
       {ok && <p className="ok">{t('analytics.payout_sent')}</p>}<ErrorText code={err} />
+      <MarketPosition />
     </div>
+  );
+}
+
+/** The seller's indexed prices against the published BMG index median (shown only while the index is on). */
+function MarketPosition() {
+  const t = useT();
+  const lang = useLang();
+  const [rows, setRows] = useState<any[] | null>(null);
+  useEffect(() => { api(`/api/v1/seller/price-position?lang=${lang}`).then(setRows).catch(() => setRows(null)); }, [lang]);
+  if (rows === null) return null;
+  return (
+    <>
+      <h3>{t('seller.index_title')}</h3>
+      <p className="muted small">{t('seller.index_hint')}</p>
+      {rows.length === 0 ? <p className="muted small">{t('seller.index_none')}</p> : (
+        <table><thead><tr><th>{t('index.item')}</th><th>{t('index.city')}</th><th>{t('seller.index_mine')}</th><th>{t('index.median')}</th><th>%</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={`${r.slug}-${r.city}`}><td>{r.item}</td><td>{r.city}</td><td>{money(r.my_price, lang)}</td><td>{money(r.median, lang)}</td>
+              <td><span className={`tag ${Number(r.diff_percent) > 0 ? 'bad' : 'ok'}`}>{Number(r.diff_percent) > 0 ? '+' : ''}{r.diff_percent}%</span></td></tr>))}</tbody></table>)}
+    </>
   );
 }
 

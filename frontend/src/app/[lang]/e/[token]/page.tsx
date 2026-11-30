@@ -1,9 +1,11 @@
 'use client';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Disclaimer } from '@/components/Bits';
-import { useLang, useT } from '@/components/Providers';
+import { Disclaimer, ErrorText } from '@/components/Bits';
+import { useAuth, useLang, useT } from '@/components/Providers';
 import { api, money } from '@/lib/api';
+import { useFeatures } from '@/lib/features';
+import { loginUrl } from '@/lib/pending';
 
 /** A builder's estimate opened by the client: final prices only (markup inside), no sellers, read-only. */
 export default function SharedEstimate() {
@@ -37,6 +39,34 @@ export default function SharedEstimate() {
         <a className="btn" href={`/api/v1/estimates/${encodeURIComponent(token)}?file=pdf&lang=${lang}`}>{t('calc.export_pdf')}</a>
         <p className="muted small" style={{ marginTop: 8 }}>{t('share.live_note')}</p>
       </div>
+      <OrderBox token={token} />
     </>
+  );
+}
+
+/** Decision 2A: the client orders the estimate at the sellers' real prices; the builder earns a BMG bonus instead. */
+function OrderBox({ token }: { token: string }) {
+  const t = useT();
+  const lang = useLang();
+  const { me } = useAuth();
+  const features = useFeatures();
+  const router = useRouter();
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!features.prorab || (me && me.role !== 'client')) return null;
+  async function order() {
+    setErr(null); setBusy(true);
+    try {
+      await api(`/api/v1/estimates/${encodeURIComponent(token)}/order`, { body: {} });
+      router.push(`/${lang}/cart`);
+    } catch (e: any) { setErr(e.error); setBusy(false); }
+  }
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <p className="muted small">{t('share.order_note')}</p>
+      {me ? <button className="btn" disabled={busy} onClick={order}>{t('share.order_btn')}</button>
+        : <a className="btn" href={loginUrl(lang, `/${lang}/e/${encodeURIComponent(token)}`)}>{t('share.order_login')}</a>}
+      <ErrorText code={err} />
+    </div>
   );
 }
