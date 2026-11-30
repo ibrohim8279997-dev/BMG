@@ -1,0 +1,45 @@
+/* Blueprint mark (BlueprintMark.tsx): strokes drawn with dash offsets on pathLength=1, then filled. */
+.bpm { overflow: visible; --bp: var(--accent); }
+.bpm path, .bpm rect { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.bpm-guide path { fill: none; stroke: color-mix(in srgb, var(--bp) 45%, transparent); stroke-width: .6; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bpm-draw .7s var(--ease) .05s forwards, bpm-fade .5s ease 1.25s forwards; }
+.bpm-guide path:nth-child(2n) { animation-delay: .15s, 1.25s; }
+.bpm-dim path { fill: none; stroke: var(--bp); stroke-width: .8; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bpm-draw .6s var(--ease) .3s forwards; }
+.bpm-dim text { font: 600 4.2px var(--font); letter-spacing: .08em; fill: var(--bp); opacity: 0; animation: bpm-show .4s ease .65s forwards; }
+.bpm-frame { fill: #14130f; fill-opacity: 0; stroke: var(--text); stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bpm-draw .65s var(--ease) .15s forwards, bpm-fill-f .45s ease 1.1s forwards; }
+[data-theme='dark'] .bpm-frame { stroke: var(--line); }
+.bpm-bar { fill: url(#bpm-g); fill-opacity: 0; stroke: var(--bp); stroke-width: 1; stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: bpm-draw .45s var(--ease) calc(.5s + var(--i) * .1s) forwards, bpm-fill .4s ease calc(1.15s + var(--i) * .06s) forwards; }
+.bpm-b { fill: #f3f0ea; fill-opacity: 0; stroke: var(--text); stroke-width: 1; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bpm-draw .7s var(--ease) .7s forwards, bpm-fill .4s ease 1.3s forwards; }
+@keyframes bpm-draw { to { stroke-dashoffset: 0; } }
+@keyframes bpm-fade { to { opacity: .25; } }
+@keyframes bpm-show { to { opacity: 1; } }
+@keyframes bpm-fill { to { fill-opacity: 1; stroke-opacity: 0; } }
+@keyframes bpm-fill-f { to { fill-opacity: 1; } }
+
+/* waiting loop (3D loader): draw, hold, erase, again; no fills */
+.bpm-loop .bpm-guide path, .bpm-loop .bpm-dim path, .bpm-loop .bpm-frame, .bpm-loop .bpm-bar, .bpm-loop .bpm-b { animation: bpm-cycle 2.4s var(--ease) infinite; }
+.bpm-loop .bpm-guide path { animation-delay: 0s; }
+.bpm-loop .bpm-dim path { animation-delay: .15s; }
+.bpm-loop .bpm-frame { animation-delay: .1s; }
+.bpm-loop .bpm-bar { animation-delay: calc(.3s + var(--i) * .1s); }
+.bpm-loop .bpm-b { animation-delay: .5s; }
+.bpm-loop .bpm-dim text { animation: bpm-blink 2.4s ease .4s infinite; }
+@keyframes bpm-cycle { 0% { stroke-dashoffset: 1; } 45%, 70% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+@keyframes bpm-blink { 0%, 100% { opacity: 0; } 40%, 70% { opacity: 1; } }
+
+/* first-visit intro overlay */
+.intro { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background-color: var(--bg); pointer-events: none;
+  background-image: linear-gradient(color-mix(in srgb, var(--accent) 9%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(color-mix(in srgb, var(--accent) 4%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 4%, transparent) 1px, transparent 1px);
+  background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px; background-position: center;
+  animation: intro-out .5s var(--ease-in) 1.75s forwards; }
+.intro::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0, var(--bg) 70%); }
+.intro-in { position: relative; display: grid; justify-items: center; gap: 18px; animation: intro-zoom 2.2s var(--ease-out-expo) both; }
+.intro-word { display: grid; justify-items: center; gap: 4px; opacity: 0; transform: translateY(8px); animation: intro-word .5s var(--ease) 1.25s forwards; }
+.intro-word b { font: 800 1.5rem/1 var(--font-head); letter-spacing: .32em; margin-right: -.32em; color: var(--text); }
+.intro-word small { font: 600 .62rem var(--font); letter-spacing: .38em; margin-right: -.38em; text-transform: uppercase; color: var(--muted); }
+@keyframes intro-zoom { from { transform: scale(.94); } to { transform: scale(1); } }
+@keyframes intro-word { to { opacity: 1; transform: none; } }
+@keyframes intro-out { to { opacity: 0; visibility: hidden; transform: scale(1.03); } }
+html.no-intro .intro, html:not(.js) .intro { display: none; }
+@media (prefers-reduced-motion: reduce) { .intro { display: none; } .bpm-loop * { animation: none !important; stroke-dashoffset: 0 !important; } }

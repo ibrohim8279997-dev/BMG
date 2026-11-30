@@ -1,7 +1,9 @@
 /* Layered 3D house configurator (calculator). Uses the site tokens from globals.css. */
 .cfg { position: relative; height: min(78vh, 680px); min-height: 420px; margin: 18px 0 22px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius);
-  background: radial-gradient(circle at 50% 42%, var(--surface), var(--surface-2)); }
-.cfg-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+  background: radial-gradient(circle at 50% 42%, var(--surface), var(--surface-2)); contain: layout paint; isolation: isolate; }
+/* no backdrop-filter over the canvas: the browser would re-blur it on every WebGL frame; dense glass + a soft shadow instead */
+.cfg-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; opacity: 0; transition: opacity .6s var(--ease); }
+.cfg.ready .cfg-cv { opacity: 1; }
 .cfg-cv:active { cursor: grabbing; }
 .cfg-flat { position: absolute; inset: 0 0 64px; display: grid; place-items: center; align-content: center; gap: 8px; padding: 60px 20px 16px; }
 
@@ -11,35 +13,34 @@
 .cfg-chips, .cfg-tools { display: flex; gap: 6px; }
 .cfg-chips { overflow-x: auto; max-width: 100%; scrollbar-width: none; }
 .cfg-top button { flex: none; min-height: 38px; padding: 7px 13px; white-space: nowrap; cursor: pointer; color: var(--text); font: 600 .74rem var(--font); letter-spacing: .06em; text-transform: uppercase;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: var(--r-full); background: color-mix(in srgb, var(--surface) 86%, transparent);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background var(--dur-2), color var(--dur-2), border-color var(--dur-2), transform var(--dur-1); }
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: var(--r-full); background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: 0 2px 10px rgba(0,0,0,.06); transition: background var(--dur-2), color var(--dur-2), border-color var(--dur-2), transform var(--dur-1); }
 .cfg-top button:hover { border-color: var(--accent); }
 .cfg-top button:active { transform: scale(.96); }
 .cfg-top button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
 
 .cfg-hint { position: absolute; z-index: 1; left: 14px; bottom: 76px; max-width: 60%; margin: 0; color: var(--muted); font-size: .74rem; pointer-events: none;
-  padding: 5px 10px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 72%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  padding: 5px 10px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 88%, transparent); }
 .cfg.open .cfg-hint { display: none; }
 /* asset progress: a slim glass card with a bar, bottom-left above the stats */
 .cfg-loading { position: absolute; z-index: 2; left: 14px; bottom: 108px; width: 220px; padding: 9px 12px 10px; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: baseline; pointer-events: none;
-  background: color-mix(in srgb, var(--surface) 82%, transparent); border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 10px;
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 6px 20px rgba(0,0,0,.08); animation: cfg-in .35s var(--ease) both; }
+  background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.08); animation: cfg-in .35s var(--ease) both; }
 .cfg-loading span { font: 600 .64rem var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .cfg-loading b { font: 600 .74rem var(--font); font-variant-numeric: tabular-nums; color: var(--text); }
 .cfg-loading i { grid-column: 1 / -1; display: block; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
 .cfg-loading em { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .4s var(--ease); }
 @keyframes cfg-in { from { opacity: 0; transform: translateY(6px); } }
-/* before the engine's first frame: a soft sweep over the canvas area */
-.cfg-boot { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none;
-  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--surface) 60%, transparent) 50%, transparent 70%) 0 0 / 250% 100%; animation: cfg-sweep 1.6s linear infinite; }
-.cfg-boot span { width: 34px; height: 34px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text) 14%, transparent); border-top-color: var(--accent); animation: cfg-spin .9s linear infinite; }
-@keyframes cfg-sweep { to { background-position: -250% 0; } }
-@keyframes cfg-spin { to { transform: rotate(360deg); } }
+/* before the engine's first frame: the BMG mark drawn on blueprint paper, in a loop */
+.cfg-boot { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; align-content: center; gap: 14px; pointer-events: none;
+  background-image: linear-gradient(color-mix(in srgb, var(--accent) 8%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 8%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px; background-position: center; animation: cfg-in .35s var(--ease) both; }
+.cfg-boot > span { font: 600 .66rem var(--font); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
 
 /* view mode: one segmented pill (exterior / cutaway / inside) */
 .cfg-seg { display: flex; padding: 3px; gap: 2px; border-radius: var(--r-full); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-.cfg-top .cfg-seg button { min-height: 32px; padding: 5px 12px; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.cfg-top .cfg-seg button { min-height: 32px; padding: 5px 12px; border: 0; background: none; box-shadow: none; }
 .cfg-top .cfg-seg button:hover { color: var(--accent); }
 .cfg-top .cfg-seg button.on { background: var(--accent); color: var(--accent-contrast); }
 
@@ -109,11 +110,10 @@
 .cfg-tabs { display: flex; gap: 2px; margin: 0 44px 6px 0; border-bottom: 1px solid var(--line); }
 .cfg-tabs button { flex: 1; min-width: 0; padding: 10px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; color: var(--muted); font: 600 .78rem var(--font); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .cfg-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
-.cfg-joy { position: absolute; z-index: 4; left: 22px; bottom: 120px; width: 112px; height: 112px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--bone) 55%, transparent); background: color-mix(in srgb, var(--ink) 28%, transparent); backdrop-filter: blur(6px); touch-action: none; display: grid; place-items: center; }
+.cfg-joy { position: absolute; z-index: 4; left: 22px; bottom: 120px; width: 112px; height: 112px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--bone) 55%, transparent); background: color-mix(in srgb, var(--ink) 34%, transparent); touch-action: none; display: grid; place-items: center; }
 .cfg-joy span { width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--bone) 85%, transparent); box-shadow: 0 2px 10px rgba(0,0,0,.25); pointer-events: none; }
 
 @media (max-width: 720px) {
-  .cfg { height: 82vh; }
   .cfg-panel { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 52%; transform: translateY(calc(100% + 16px)); }
   .cfg.open .cfg-top { right: 12px; }
   .cfg.open .cfg-stats { right: 0; }
@@ -122,7 +122,7 @@
   .cfg-loading { width: auto; right: 14px; }
   .cfg-top .cfg-seg button { padding: 5px 9px; }
 }
-@media (prefers-reduced-motion: reduce) { .cfg-panel, .cfg-top, .cfg-stats { transition: none; } .cfg-card.on, .cfg-loading, .cfg-boot, .cfg-boot span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cfg-panel, .cfg-top, .cfg-stats, .cfg-cv { transition: none; } .cfg-card.on, .cfg-loading, .cfg-boot { animation: none; } }
 
 /* tablet (721-1024 px): a narrower side panel so the model stays visible next to it */
 @media (min-width: 721px) and (max-width: 1024px) {

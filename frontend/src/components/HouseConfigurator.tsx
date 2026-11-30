@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import HouseZones from './HouseZones';
+import BlueprintMark from './BlueprintMark';
+import './Intro.css';
 import { InteriorPanel, Joystick, PartPanel, SizePanel, ViewPanel, YardPanel } from './house/CfgPanel';
 import { useLang, useMode, useT } from './Providers';
 import { useFeatures } from '@/lib/features';
@@ -38,7 +40,8 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
   const [st, setSt] = useState<ViewState>({ exploded: false, auto: true, level: '', walking: false, floor: 0, tier: 'medium' });
   const [quality, setQuality] = useState<QualityPick>('auto'), qLoaded = useRef(false);
   const [touch, setTouch] = useState(false);
-  const [load, setLoad] = useState({ pending: 0, done: 0 });
+  const [load, setLoad] = useState({ pending: 0, done: 0 }), [bootDone, setBootDone] = useState(false);
+  useEffect(() => { if (!ready) return; const id = setTimeout(() => setBootDone(true), 6000); return () => clearTimeout(id); }, [ready]);
   const painted = useRef<Partial<Record<PartType, string>>>({});
   const three = mode !== 'lite' && !failed, apt = type === 'apartment';
   const set = (p: Partial<Design>) => onChange({ ...d, ...p });
@@ -124,9 +127,11 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
     if ((m === 'cutaway') !== (st.exploded && !st.walking)) e.toggleExplode();
   };
   const pct = Math.round((load.done / Math.max(1, load.done + load.pending)) * 100);
+  // the blueprint loader stays until the first batch of textures has landed (or 6 s, whichever comes first)
+  const booting = !ready || (!bootDone && !(load.done > 0 && load.pending === 0));
 
   return (
-    <section className={`cfg ${open ? 'open' : ''}`} aria-label={t('studio.title')}>
+    <section className={`cfg ${open ? 'open' : ''} ${booting ? '' : 'ready'}`} aria-label={t('studio.title')}>
       {three ? <canvas ref={canvas} className="cfg-cv" aria-label={t('studio.title')} /> : (
         <div className="cfg-flat"><HouseZones active={zones} onToggle={onZone} />{failed && <p className="muted small">{t('studio.fallback')}</p>}</div>
       )}
@@ -149,8 +154,8 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
           </>}
         </div>
       </div>
-      {three && !ready && <div className="cfg-boot" aria-hidden="true"><span /></div>}
-      {three && load.pending > 0 && (
+      {three && booting && <div className="cfg-boot" aria-hidden="true"><BlueprintMark size={96} loop /><span>{t('studio.loading')}</span></div>}
+      {three && !booting && load.pending > 0 && (
         <div className="cfg-loading" role="status" aria-live="polite">
           <span>{t('studio.loading')}</span><b>{pct}%</b>
           <i role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><em style={{ width: `${pct}%` }} /></i>
