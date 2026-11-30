@@ -1,18 +1,18 @@
 import type * as THREE from 'three';
 
-/** Render quality tiers. 'auto' picks one from the GPU and screen, then steps down if frames stay slow. */
+/** Render quality tiers. 'auto' picks one from the GPU and screen, then adapts resolution (and the tier) to the frame rate. */
 export type QualityPick = 'auto' | 'high' | 'medium' | 'low';
 export type Tier = 'high' | 'medium' | 'low';
 export const QUALITY_PICKS: QualityPick[] = ['auto', 'high', 'medium', 'low'];
 
-export type Settings = { tier: Tier; pixelRatio: number; shadowMap: number; shadowRadius: number; post: boolean; ao: boolean; bloom: boolean; smaa: boolean };
+export type Settings = { tier: Tier; pixelRatio: number; shadowMap: number; shadowRadius: number; post: boolean; ao: boolean; aoSamples: number; bloom: boolean; smaa: boolean };
 
 export function settingsFor(tier: Tier): Settings {
   const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
   switch (tier) {
-    case 'high': return { tier, pixelRatio: Math.min(dpr, 2), shadowMap: 4096, shadowRadius: 4, post: true, ao: true, bloom: true, smaa: true };
-    case 'medium': return { tier, pixelRatio: Math.min(dpr, 1.5), shadowMap: 2048, shadowRadius: 3, post: true, ao: true, bloom: true, smaa: true };
-    default: return { tier, pixelRatio: Math.min(dpr, 1), shadowMap: 1024, shadowRadius: 2, post: false, ao: false, bloom: false, smaa: false };
+    case 'high': return { tier, pixelRatio: Math.min(dpr, 2), shadowMap: 2048, shadowRadius: 4, post: true, ao: true, aoSamples: 12, bloom: true, smaa: true };
+    case 'medium': return { tier, pixelRatio: Math.min(dpr, 1.5), shadowMap: 1536, shadowRadius: 3, post: true, ao: true, aoSamples: 8, bloom: true, smaa: true };
+    default: return { tier, pixelRatio: Math.min(dpr, 1), shadowMap: 1024, shadowRadius: 2, post: false, ao: false, aoSamples: 0, bloom: false, smaa: false };
   }
 }
 
@@ -34,15 +34,15 @@ export function detectTier(renderer: THREE.WebGLRenderer): Tier {
   return 'medium';
 }
 
-/** Rolling frame-time watcher: reports when a full ~2 s window has been measured. */
+/** Frame-time watcher over the frames actually rendered: reports once a ~1 s window has been measured. */
 export class FpsMeter {
   private times: number[] = [];
   fps = 60;
   tick(dt: number) {
-    this.times.push(dt); if (this.times.length > 120) this.times.shift();
+    this.times.push(dt); if (this.times.length > 60) this.times.shift();
     const avg = this.times.reduce((a, b) => a + b, 0) / this.times.length;
     this.fps = avg > 0 ? 1 / avg : 60;
-    return this.times.length >= 120;
+    return this.times.length >= 60;
   }
   reset() { this.times = []; }
 }
