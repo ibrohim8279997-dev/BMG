@@ -53,6 +53,20 @@ class Setting(models.Model):
         'installment_provider': '',         # uzum_nasiya | alif | anor | test
         'feature_masters': False,           # masters (ustalar) directory and labour prices in the estimate
         'feature_web_push': False,          # browser push notifications (needs VAPID keys)
+        # growth (2026-11-30): price index collects from day one; its public pages wait for this switch
+        'feature_price_index': False,       # public BMG price index pages and the seller's position against the median
+        'index_min_sellers': 3,             # a city is shown for an item only with at least this many sellers
+        # prorab programme (decisions 1A, 2A, 3A): builders bring clients through estimate links and earn a bonus
+        'feature_prorab': False,
+        'prorab_bonus_percent': 1,          # % of delivered goods, paid out of BMG's own earnings on the order
+        'prorab_launch_bonus_percent': 2,   # launch partners' rate until prorab_launch_until
+        'prorab_launch_until': '2027-04-30',
+        'prorab_launch_slots': 10,          # how many first approved builders get the launch rate
+        'prorab_hold_days': 14,             # bonus is credited this long after the order is completed (refund window)
+        'prorab_referral_days': 60,         # a client stays attributed to the builder this long after the link
+        'prorab_payout_min': 100000,        # UZS
+        'prorab_tariff_fee_percent': 1,     # service fee on a builder's own orders once he is an active builder
+        'prorab_tariff_min_orders': 3,      # completed own orders in 30 days to get the prorab tariff
         'einvoice_api_enabled': False,      # direct e-invoice operator API: a stub until an operator is chosen
         'support_phone': '',                # BMG complaint contacts shown on seller profiles and footer
         'support_telegram': '',

@@ -56,3 +56,7 @@ unknown_provider
 unknown_application
 bad_signature
 feature_off
+invalid_card
+card_required
+payout_pending
+invalid_amount

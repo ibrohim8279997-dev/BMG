@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ErrorText, RequireAuth } from '@/components/Bits';
 import ReviewForm from '@/components/ReviewForm';
@@ -55,7 +56,8 @@ function Account() {
     <>
       <h1>{t('nav.account')}</h1>
       <div className="tabs">{['wallet', 'orders', 'reviews', 'complaint'].map((x) =>
-        <button key={x} className={`btn ${tab === x ? 'on' : ''}`} onClick={() => setTab(x)}>{t(`account.${x}`)}</button>)}</div>
+        <button key={x} className={`btn ${tab === x ? 'on' : ''}`} onClick={() => setTab(x)}>{t(`account.${x}`)}</button>)}
+        {features.prorab && <Link className="btn ghost" href={`/${lang}/prorab`}>🧱 {t('nav.prorab')}</Link>}</div>
       {tab === 'wallet' && wallet && (
         <div className="card">
           <p>{t('wallet.balance')}: <span className="price">{money(wallet.balance, lang)}</span></p>

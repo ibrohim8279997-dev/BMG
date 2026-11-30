@@ -1,3 +1,4 @@
+import GrowthLinks from '@/components/GrowthLinks';
 import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
@@ -71,6 +72,7 @@ export default async function RootLayout({ children, params }: { children: React
                   <li><Link href={`/${lang}/catalog`}>{dict['nav.catalog']}</Link></li>
                   <li><Link href={`/${lang}/calculator`}>{dict['nav.calculator']}</Link></li>
                   <li><Link href={`/${lang}/sellers`}>{dict['nav.sellers']}</Link></li>
+                  <GrowthLinks />
                   <li><Link href={`/${lang}/login`}>{dict['nav.login']}</Link></li></ul></FooterGroup>
                 <FooterGroup title={dict['foot.company']}><ul>
                   <li><Link href={`/${lang}/about`}>{dict['nav.about']}</Link></li>

@@ -45,6 +45,24 @@ T = {
         'en': '🔔 {count} of your prices have not been updated for {days} days. On day {hide} they are hidden.\n'
               'If prices and stock are unchanged, tap the button. If they changed: /prices',
     },
+    'prorab_approved': {
+        'uz': '🤝 BMG prorab dasturiga qabul qilindingiz! Smeta havolangizdan buyurtma bergan har bir mijoz uchun '
+              'yetkazilgan tovarlarning {percent}% bonus olasiz.',
+        'ru': '🤝 Вы приняты в программу прорабов BMG! За каждого клиента, заказавшего по вашей ссылке на смету, '
+              'вы получаете бонус {percent}% от доставленных товаров.',
+        'en': '🤝 You are in the BMG builder programme! For every client who orders from your estimate link you get '
+              'a {percent}% bonus on delivered goods.',
+    },
+    'prorab_order': {
+        'uz': '🧱 Mijozingiz havolangiz orqali buyurtma #{n} berdi. Bonus ({percent}%) buyurtma yopilgach hisoblanadi.',
+        'ru': '🧱 Ваш клиент оформил заказ #{n} по вашей ссылке. Бонус ({percent}%) начислится после закрытия заказа.',
+        'en': '🧱 Your client placed order #{n} from your link. The bonus ({percent}%) is credited after the order closes.',
+    },
+    'prorab_bonus': {
+        'uz': '💰 Buyurtma #{n} uchun {amount} bonus balansingizga tushdi.',
+        'ru': '💰 За заказ #{n} на ваш баланс начислено {amount}.',
+        'en': '💰 {amount} credited to your balance for order #{n}.',
+    },
 }
 
 OPS = ('🛵 Kuryer / Курьер BMG: заказ #{n}\n'

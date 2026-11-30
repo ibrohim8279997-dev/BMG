@@ -55,6 +55,22 @@ class Base(TestCase):
     def login(self, user):
         self.api.force_authenticate(user)  # authentication bypass for feature tests only
 
+    def admin_login(self, username='superadmin'):
+        """A real admin session (password + TOTP) for /admin-api tests; send REMOTE_ADDR='10.0.0.1' with each call."""
+        import pyotp
+        from apps.accounts.models import TotpDevice
+        pw = 'Adm1n-pass-for-tests!'
+        u = User.objects.create_user(username, password=pw, is_staff=True, is_superuser=True, role='staff')
+        sec = pyotp.random_base32()
+        TotpDevice.objects.create(user=u, secret=sec)
+        self.api.force_authenticate(None)
+        r = self.api.post('/admin-api/login', {'username': username, 'password': pw, 'otp': pyotp.TOTP(sec).now()},
+                          format='json', REMOTE_ADDR='10.0.0.1')
+        assert r.status_code == 200, r.content
+        return u
+
+    admin_login = override_settings(ADMIN_ALLOWED_IPS=['10.0.0.1'])(admin_login)
+
 
 def xlsx_bytes(rows):
     from openpyxl import Workbook

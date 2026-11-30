@@ -176,7 +176,8 @@ class Frozen(Base):
     def test_public_config_lists_switches_off(self):
         f = self.api.get('/api/v1/config').json()['features']
         self.assertEqual(f, {'finance_model': False, 'crm': False, '3d_interior': False, 'complex_object': False,
-                             'installments': False, 'masters': False, 'web_push': False})
+                             'installments': False, 'masters': False, 'web_push': False, 'price_index': False,
+                             'prorab': False})
 
     def test_complex_object_refused_when_frozen(self):
         self.login(self.user())

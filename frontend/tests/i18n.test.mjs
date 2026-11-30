@@ -44,7 +44,10 @@ test('every static t("key") used in code exists', () => {
 test('every dynamic t(`prefix.${x}`) has entries for known values', () => {
   const expect = {
     'account.': ['wallet', 'orders', 'complaint', 'reviews'],
-    'admin.tab.': ['home', 'applications', 'sellers', 'commission', 'settings', 'complaints', 'audit', 'orders', 'payouts', 'roles', 'analytics', 'quality', 'flags', 'reviews', 'content', 'reports', 'accounting', 'model', 'crm', 'imports'],
+    'admin.tab.': ['home', 'applications', 'sellers', 'commission', 'settings', 'complaints', 'audit', 'orders', 'payouts', 'roles', 'analytics', 'quality', 'flags', 'reviews', 'content', 'reports', 'accounting', 'model', 'crm', 'imports', 'prorabs', 'prorab_payouts', 'price_index'],
+    'prorab.status.': ['pending', 'approved', 'blocked'], 'prorab.bonus.': ['pending', 'credited', 'void'],
+    'prorab.f.': ['name', 'city', 'about', 'card', 'holder'],
+    'admin.index.f.': ['slug', 'name_uz', 'name_ru', 'name_en', 'category_slug', 'grade', 'unit', 'keyword'],
     'fault.': ['client', 'seller', 'bmg'], 'files.': ['document', 'photo'],
     'home.step': ['1.t', '1.d', '2.t', '2.d', '3.t', '3.d'],
     'import.err.': ['name_required', 'price_invalid', 'stock_required', 'category_required'],
@@ -57,7 +60,7 @@ test('every dynamic t(`prefix.${x}`) has entries for known values', () => {
     'room.': ['living', 'bedroom', 'kids', 'office', 'kitchen', 'bathroom', 'toilet', 'hall', 'dressing', 'utility', 'storage', 'garage'],
     'calc.basis.': ['envelope', 'partitions', 'finish', 'paint', 'wall_tile', 'floor', 'ceiling', 'roof', 'strip_m', 'slab', 'raft', 'frame', 'basement_wall', 'basement_floor', 'waterproof'],
     'admin.group.': ['main', 'people', 'money', 'accounting', 'support', 'system'],
-    'admin.desc.': ['home', 'sellers', 'applications', 'commission', 'quality', 'flags', 'orders', 'payouts', 'analytics', 'reports', 'model', 'accounting', 'complaints', 'reviews', 'content', 'settings', 'roles', 'audit', 'crm', 'imports'],
+    'admin.desc.': ['home', 'sellers', 'applications', 'commission', 'quality', 'flags', 'orders', 'payouts', 'analytics', 'reports', 'model', 'accounting', 'complaints', 'reviews', 'content', 'settings', 'roles', 'audit', 'crm', 'imports', 'prorabs', 'prorab_payouts', 'price_index'],
     'admin.perm.': ['sellers', 'roles', 'support', 'audit', 'settings', 'orders', 'refunds', 'finance', 'accounting', 'documents', 'catalog'],
     'acc.sub.': ['summary', 'deals', 'documents', 'reconcile', 'parties', 'settings'],
     'acc.deal.': ['paid', 'delivered', 'confirmed', 'paid_out', 'refunded'],
@@ -80,7 +83,8 @@ test('every backend error code has a message', () => {
 });
 
 test('no raw HTML injection sinks other than the audited ones', () => {
-  const allowed = new Set(['src/app/[lang]/layout.tsx', 'src/app/[lang]/product/[id]/page.tsx']);
+  // JSON-LD with '<' escaped (product, price index) and the nonce'd theme script (layout)
+  const allowed = new Set(['src/app/[lang]/layout.tsx', 'src/app/[lang]/product/[id]/page.tsx', 'src/app/[lang]/index/page.tsx']);
   const bad = walk('src').filter((f) => fs.readFileSync(f, 'utf8').includes('dangerouslySetInnerHTML') && !allowed.has(f));
   assert.deepEqual(bad, []);
 });

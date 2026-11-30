@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ErrorText } from '@/components/Bits';
 import { Accounting, VatMeter } from '@/components/AdminAccounting';
 import { Crm } from '@/components/AdminCrm';
+import { PriceIndexAdmin, ProrabPayoutsAdmin, ProrabsAdmin } from '@/components/AdminGrowth';
 import { Analytics, Content, Flags, Model, Quality, Reports, ReviewsMod } from '@/components/AdminReports';
 import Icon from '@/components/Icon';
 import ImportWizard from '@/components/ImportWizard';
@@ -50,8 +51,8 @@ function Login({ onDone }: { onDone: () => void }) {
 type Nav = [tab: string, perm: string, icon: string];
 const GROUPS: [string, Nav[]][] = [
   ['main', [['home', '', 'grid']]],
-  ['people', [['sellers', 'sellers', 'users'], ['imports', 'catalog', 'box'], ['duplicates', 'catalog', 'box'], ['masters', 'sellers', 'users'], ['applications', 'sellers', 'file'], ['commission', 'sellers', 'chart'], ['quality', 'sellers', 'star'], ['flags', 'sellers', 'warn']]],
-  ['money', [['orders', 'orders', 'box'], ['payouts', 'finance', 'card'], ['analytics', 'finance', 'chart'], ['funnel', 'finance', 'chart'], ['reports', 'finance', 'file'], ['model', 'finance', 'calc']]],
+  ['people', [['sellers', 'sellers', 'users'], ['imports', 'catalog', 'box'], ['duplicates', 'catalog', 'box'], ['masters', 'sellers', 'users'], ['prorabs', 'sellers', 'users'], ['price_index', 'catalog', 'chart'], ['applications', 'sellers', 'file'], ['commission', 'sellers', 'chart'], ['quality', 'sellers', 'star'], ['flags', 'sellers', 'warn']]],
+  ['money', [['orders', 'orders', 'box'], ['payouts', 'finance', 'card'], ['prorab_payouts', 'finance', 'card'], ['analytics', 'finance', 'chart'], ['funnel', 'finance', 'chart'], ['reports', 'finance', 'file'], ['model', 'finance', 'calc']]],
   ['accounting', [['accounting', 'accounting', 'book']]],
   ['support', [['complaints', 'support', 'chat'], ['reviews', 'support', 'star'], ['content', 'catalog', 'file']]],
   ['system', [['settings', 'settings', 'gear'], ['crm', 'settings', 'arrow'], ['roles', 'roles', 'shield'], ['audit', 'audit', 'shield']]],
@@ -69,7 +70,7 @@ function badges(ov: any): Record<string, number> {
 
 function Panel({ me, onLogout, t }: { me: any; onLogout: () => void; t: (k: string, v?: any) => string }) {
   const features = useFeatures();
-  const frozen: Record<string, boolean> = { model: !features.finance_model, crm: !features.crm };
+  const frozen: Record<string, boolean> = { model: !features.finance_model, crm: !features.crm, prorab_payouts: !features.prorab };
   const can = (p: string, tab?: string) => !(tab && frozen[tab]) && (!p || me.permissions.includes('*') || me.permissions.includes(p));
   const groups = GROUPS.map(([g, items]) => [g, items.filter(([tab, p]) => can(p, tab))] as [string, Nav[]]).filter(([, i]) => i.length);
   const tabs = groups.flatMap(([, i]) => i.map(([x]) => x));
@@ -123,6 +124,9 @@ function Panel({ me, onLogout, t }: { me: any; onLogout: () => void; t: (k: stri
         {tab === 'duplicates' && <Duplicates t={t} />}
         {tab === 'funnel' && <Funnel t={t} />}
         {tab === 'masters' && <MastersAdmin t={t} />}
+        {tab === 'prorabs' && <ProrabsAdmin t={t} />}
+        {tab === 'prorab_payouts' && <ProrabPayoutsAdmin t={t} />}
+        {tab === 'price_index' && <PriceIndexAdmin t={t} />}
         {tab === 'payouts' && <Payouts t={t} />}
         {tab === 'roles' && <Roles t={t} superuser={me.superuser} />}
         {tab === 'analytics' && <Analytics t={t} />}

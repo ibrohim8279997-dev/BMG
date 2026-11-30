@@ -55,6 +55,11 @@ def sitemap(request):
     paths += [f'/product/{pid}' for pid in live_offers().values_list('product_id', flat=True).distinct()]
     from urllib.parse import quote
     paths += [f'/prices/{slug}/{quote(city)}' for slug, city in price_pages()]
+    from apps.priceindex import service as index
+    if index.on():
+        from apps.priceindex.models import IndexItem
+        paths += ['/index'] + [f'/index/{slug}' for slug in IndexItem.objects.filter(active=True)
+                                                    .values_list('slug', flat=True)]
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
     for p in paths:

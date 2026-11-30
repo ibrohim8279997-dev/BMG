@@ -16,6 +16,8 @@ urlpatterns = [
     path('api/v1/', include('apps.support.urls')),
     path('api/v1/', include('apps.accounting.urls')),
     path('api/v1/', include('apps.masters.urls')),
+    path('api/v1/', include('apps.priceindex.urls')),
+    path('api/v1/', include('apps.prorab.urls')),
     path('api/v1/', include('apps.notify.urls')),
     path('api/v1/legal/<slug:slug>', core.LegalView.as_view()),
     path('api/v1/config', core.PublicConfig.as_view()),
