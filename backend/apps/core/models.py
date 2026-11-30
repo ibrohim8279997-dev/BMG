@@ -53,6 +53,9 @@ class Setting(models.Model):
         'installment_provider': '',         # uzum_nasiya | alif | anor | test
         'feature_masters': False,           # masters (ustalar) directory and labour prices in the estimate
         'feature_web_push': False,          # browser push notifications (needs VAPID keys)
+        # growth (2026-11-30): price index collects from day one; its public pages wait for this switch
+        'feature_price_index': False,       # public BMG price index pages and the seller's position against the median
+        'index_min_sellers': 3,             # a city is shown for an item only with at least this many sellers
         'einvoice_api_enabled': False,      # direct e-invoice operator API: a stub until an operator is chosen
         'support_phone': '',                # BMG complaint contacts shown on seller profiles and footer
         'support_telegram': '',
