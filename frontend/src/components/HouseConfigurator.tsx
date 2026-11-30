@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import HouseZones from './HouseZones';
 import BlueprintMark from './BlueprintMark';
+import ServerView from './house/ServerView';
+import { serverRender, sizeFor } from '@/lib/render/client';
+import type { RenderJob, RenderView } from '@/lib/render/job';
 import './Intro.css';
 import { InteriorPanel, Joystick, PartPanel, SizePanel, ViewPanel, YardPanel } from './house/CfgPanel';
 import { useLang, useMode, useT } from './Providers';
@@ -41,6 +43,9 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
   const [part, setPart] = useState<PartInfo | null>(null), [sizeOpen, setSizeOpen] = useState(false), [tab, setTab] = useState<Tab>('size');
   const [st, setSt] = useState<ViewState>({ exploded: false, auto: true, level: '', walking: false, floor: 0, tier: 'medium' });
   const [quality, setQuality] = useState<QualityPick>('auto'), qLoaded = useRef(false);
+  // server view (no 3D on this device): what it shows, and the render the download button saves
+  const [sv, setSv] = useState<{ mode: RenderView['mode']; level: string; zones: boolean }>({ mode: 'exterior', level: '', zones: false });
+  const [svUrl, setSvUrl] = useState<string | null>(null), [rendering, setRendering] = useState(false);
   const [touch, setTouch] = useState(false);
   const [load, setLoad] = useState({ pending: 0, done: 0 }), [bootDone, setBootDone] = useState(false);
   useEffect(() => { if (!ready) return; const id = setTimeout(() => setBootDone(true), 6000); return () => clearTimeout(id); }, [ready]);
@@ -109,9 +114,23 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
 
   const onPick = (k: PartType, id: string) => { const r = pick(k, id, d, local); if (r.design !== d) onChange(r.design); if (r.local !== local) setLocal(r.local); };
   const close = () => { eng.current?.select(null); setPart(null); setSizeOpen(false); };
-  const shot = () => {
-    const url = eng.current?.shot(2); if (!url) return;
+  /** One render job: the design as the 3D shows it, every part's look, the rooms / flats, a view and a size. */
+  const makeJob = (view: RenderView, w: number, h: number): RenderJob => ({
+    design: { ...d, floors: geo.floors, basement: !apt && d.basement }, roof: geo.roof_type as Design['roofType'],
+    looks: Object.fromEntries(PART_TYPES.map((k) => [k, lookOf(k)])) as RenderJob['looks'], prog, view, w, h,
+  });
+  const save = (url: string) => {
     const a = document.createElement('a'); a.href = url; a.download = `bmg-house-${Math.round(d.length)}x${Math.round(d.width)}.png`; a.click();
+  };
+  /** Render frame: drawn on the server at full quality from the current view; the device's own frame if that fails (or inside). */
+  const shot = async () => {
+    const e = eng.current; if (!e || rendering) return;
+    if (st.walking) { save(e.shot(2)); return; }
+    setRendering(true);
+    try {
+      const c = canvas.current!, { w, h } = sizeFor(c.clientWidth, c.clientHeight);
+      save(await serverRender(makeJob({ mode: st.exploded ? 'cutaway' : 'exterior', level: st.level, ...e.view() }, w, h)));
+    } catch { save(e.shot(2)); } finally { setRendering(false); }
   };
   const floorsL = Array.from({ length: geo.floors }, (_, i) => `f${i}`);
   const levels = st.walking ? floorsL : ['', 'foundation', ...(!apt && d.basement ? ['basement'] : []), ...floorsL, 'roof'];
@@ -140,12 +159,17 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
   return (
     <section className={`cfg ${open ? 'open' : ''} ${booting ? '' : 'ready'}`} aria-label={t('studio.title')}>
       {three ? <canvas ref={canvas} className="cfg-cv" aria-label={t('studio.title')} /> : (
-        <div className="cfg-flat"><HouseZones active={zones} onToggle={onZone} />{failed && <p className="muted small">{t('studio.fallback')}</p>}</div>
+        <ServerView make={makeJob} sig={JSON.stringify([geoSig, lookSig, d.time])} mode={sv.mode} level={sv.level} showZones={sv.zones} zones={zones} onZone={onZone} onUrl={setSvUrl} />
       )}
       <div className="cfg-top">
-        {three && (
+        {three ? (
           <div className="cfg-chips" role="radiogroup" aria-label={t('studio.level')}>
             {levels.map((l) => <button key={l || 'all'} type="button" role="radio" aria-checked={active(l)} className={active(l) ? 'on' : ''} onClick={() => eng.current?.setLevel(l)}>{levelName(l)}</button>)}
+          </div>
+        ) : (
+          <div className="cfg-chips" role="radiogroup" aria-label={t('studio.level')}>
+            {levels.map((l) => <button key={l || 'all'} type="button" role="radio" aria-checked={sv.level === l} className={sv.level === l ? 'on' : ''}
+              onClick={() => setSv({ ...sv, level: l, mode: l ? 'cutaway' : sv.mode })}>{levelName(l)}</button>)}
           </div>
         )}
         <div className="cfg-tools">
@@ -154,10 +178,18 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
               {VIEWS.filter((m) => m !== 'walk' || features['3d_interior']).map((m) => <button key={m} type="button" role="radio" aria-checked={view === m} className={view === m ? 'on' : ''} onClick={() => setView(m)}>{t(`studio.mode.${m}`)}</button>)}
             </div>
           )}
+          {!three && <>
+            <div className="cfg-seg" role="radiogroup" aria-label={t('studio.mode')}>
+              {(['exterior', 'cutaway'] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={sv.mode === m} className={sv.mode === m ? 'on' : ''}
+                onClick={() => setSv({ ...sv, mode: m, level: m === 'exterior' ? '' : sv.level })}>{t(`studio.mode.${m}`)}</button>)}
+            </div>
+            <button type="button" className={sv.zones ? 'on' : ''} aria-pressed={sv.zones} onClick={() => setSv({ ...sv, zones: !sv.zones })}>{t('calc.zones')}</button>
+            {svUrl && <button type="button" onClick={() => save(svUrl)}>{t('studio.render')}</button>}
+          </>}
           <button type="button" className={sizeOpen ? 'on' : ''} aria-pressed={sizeOpen} onClick={() => { eng.current?.select(null); setPart(null); setSizeOpen(!sizeOpen); }}>{t('cfg.settings')}</button>
           {three && <>
             {!st.walking && <button type="button" className={st.auto ? 'on' : ''} aria-pressed={st.auto} onClick={() => eng.current?.setAuto(!st.auto)}>{t('cfg.rotate')}</button>}
-            <button type="button" onClick={shot}>{t('studio.render')}</button>
+            <button type="button" onClick={shot} disabled={rendering} aria-busy={rendering}>{rendering ? t('studio.loading') : t('studio.render')}</button>
           </>}
         </div>
       </div>

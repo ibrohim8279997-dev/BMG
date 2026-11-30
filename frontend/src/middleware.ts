@@ -5,7 +5,8 @@ const LANGS = ['uz', 'oz', 'ru', 'en'];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (LANGS.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`))) {
+  if (pathname.startsWith('/render/')) return NextResponse.next();   // server render API and cached images
+  if (pathname === '/render' || LANGS.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`))) {   // pages (and the headless render stage)
     const nonce = makeNonce();
     const yandex = !!process.env.YANDEX_MAPS_API_KEY && /^\/(uz|oz|ru|en)\/cart\/?$/.test(pathname);
     const csp = buildCsp(nonce, { dev: process.env.NODE_ENV !== 'production', google: !!process.env.GOOGLE_CLIENT_ID,

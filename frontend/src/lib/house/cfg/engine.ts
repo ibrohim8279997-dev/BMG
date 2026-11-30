@@ -244,12 +244,13 @@ export function createConfigurator(canvas: HTMLCanvasElement, ev: Events) {
   const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 2500));
   idle(() => light.warm());
 
-  let last = performance.now(), raf = 0;
+  let last = performance.now(), raf = 0, snap = 0;
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (!lay || !onScreen || document.hidden) return;
-    const k = 1 - Math.exp(-dt * 3.5), kk = 1 - Math.exp(-dt * 10);
+    const k = snap ? 1 : 1 - Math.exp(-dt * 3.5), kk = snap ? 1 : 1 - Math.exp(-dt * 10);   // snap: settle() jumps to the targets
+    if (snap) { snap--; from.k = 1; cam.fov = fovT; cam.updateProjectionMatrix(); for (const p of parts) ud(p).flash = 0; }
     /** Eases `v` toward `t`; snaps once the gap is invisible, so a still scene stops asking for frames. */
     let moving = auto || walking || from.k < 1 || loading > 0;
     const ease = (v: number, t: number, f: number, eps: number) => { if (Math.abs(t - v) < eps) return t; moving = true; return v + (t - v) * f; };
@@ -303,6 +304,21 @@ export function createConfigurator(canvas: HTMLCanvasElement, ev: Events) {
     build, look, setLevel, toggleExplode, setAuto, setWalk, setTime, levels: () => lay?.levels ?? [],
     /** Quality pick: a fixed tier, or 'auto' (GPU guess, then adaptive resolution and tier on slow frames). */
     setQuality(q: QualityPick) { pickQ = q; scale = 1; cool = 0; applyTier(q === 'auto' ? detectTier(renderer) : q); state(); },
+    /** Camera orbit target: read it, or set it (az radians, pol 0.3..1.5 from the zenith, zoom 0.3..1.8). */
+    view(v?: { az: number; pol: number; zoom: number }) {
+      if (v) { tAz = v.az; tPol = cl(v.pol, 0.3, 1.5); tZoom = cl(v.zoom, 0.3, 1.8); invalidate(); }
+      return { az: tAz, pol: tPol, zoom: tZoom };
+    },
+    /** Next frames jump every animation (camera, cutaway, fades) to its end: server renders need no easing. */
+    settle() { snap = 2; invalidate(true); },
+    /** Resolves once no texture, HDRI or model has been loading for ~20 frames (or after `timeout` ms). */
+    idle(timeout = 25000) {
+      return new Promise<void>((res) => {
+        const t0 = performance.now(); let quiet = 0;
+        const tick = () => { quiet = loading === 0 && !snap ? quiet + 1 : 0; if (quiet >= 20 || performance.now() - t0 > timeout) res(); else requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+      });
+    },
     /** On-screen stick, -1..1 on both axes. */
     joy: (x: number, y: number) => { walker.joy.set(x, y); },
     select: (id: string | null) => select(id ? parts.find((p) => ud(p).id === id) ?? null : null),
