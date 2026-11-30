@@ -128,6 +128,8 @@ def create_order(user, city, mode, buyer=None, address=None):
     delivery += bmg_delivery
     total = q(goods + delivery)
     pct = Decimal(str(Setting.get('prepayment_percent' if mode == 'full' else 'prepayment_cash_percent')))
+    from apps.prorab import service as prorab
+    pct = prorab.fee_percent(user, pct)          # an active builder's own orders: the prorab tariff
     min_sum = Decimal(str(Setting.get('prepayment_min_order_sum')))
     first_free = Setting.get('prepayment_first_order_free') and not Order.objects.filter(
         client=user, status__in=['paid', 'completed']).exists()
@@ -145,6 +147,7 @@ def create_order(user, city, mode, buyer=None, address=None):
         o.save(update_fields=['stock'])
         OrderItem.objects.create(order=order, **i)
     CartItem.objects.filter(user=user).delete()
+    prorab.attribute(order)                      # a client who came through a builder's estimate link
     from apps.core.models import track
     track('order_created', user=user, total=str(order.total))
     if order.status == 'paid':

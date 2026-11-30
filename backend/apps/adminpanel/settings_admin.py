@@ -19,7 +19,11 @@ SETTING_TYPES = {'prepayment_percent': (int, float), 'prepayment_min_order_sum':
                  'feature_complex_object': (bool,), 'bmg_courier_max_kg': (int, float), 'bmg_courier_price': (int, float),
                  'bmg_courier_cities': (str,), 'ops_telegram_chat_id': (str,),
                  'feature_installments': (bool,), 'installment_provider': (str,), 'feature_masters': (bool,),
-                 'feature_web_push': (bool,), 'feature_price_index': (bool,), 'index_min_sellers': (int,)}
+                 'feature_web_push': (bool,), 'feature_price_index': (bool,), 'index_min_sellers': (int,),
+                 'feature_prorab': (bool,), 'prorab_bonus_percent': (int, float), 'prorab_launch_bonus_percent': (int, float),
+                 'prorab_launch_until': (str,), 'prorab_launch_slots': (int,), 'prorab_hold_days': (int,),
+                 'prorab_referral_days': (int,), 'prorab_payout_min': (int, float), 'prorab_tariff_fee_percent': (int, float),
+                 'prorab_tariff_min_orders': (int,)}
 
 
 class Settings(AdminBase):

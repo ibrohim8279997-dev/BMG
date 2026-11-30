@@ -16,3 +16,5 @@ class Command(BaseCommand):
         self.stdout.write(f'messages sent: {service.retry_pending()}')
         from apps.priceindex.service import snapshot_if_due
         self.stdout.write(f'price index rows: {snapshot_if_due()}')
+        from apps.prorab.service import settle_due
+        self.stdout.write(f'prorab bonuses settled: {settle_due()}')

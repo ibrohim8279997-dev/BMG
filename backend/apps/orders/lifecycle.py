@@ -119,6 +119,9 @@ def on_paid(order):
                 seller_address=seller.legal_address or '—', items=lines, where=_where(order, 'ru'),
                 when=_when(order, 'ru')))
     notify(order.client, 'client_paid', n=order.id)
+    bonus = getattr(order, 'prorab_bonus', None)      # set when a builder's link brought the client
+    if bonus is not None:
+        notify(bonus.prorab.user, 'prorab_order', n=order.id, percent=f'{bonus.percent.normalize():f}')
 
 
 def _locked(order_id, seller):

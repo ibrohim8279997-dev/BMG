@@ -8,6 +8,7 @@ from . import orders as o
 from . import settings_admin as st
 from . import masters_admin as ma
 from . import priceindex_admin as pi
+from . import prorab_admin as pr
 from . import catalog_admin as ca
 from . import reports as r
 from . import views as v
@@ -38,6 +39,10 @@ urlpatterns = [
     path('price-index/items/<int:pk>', pi.ItemDetail.as_view()),
     path('price-index/run', pi.Run.as_view()),
     path('price-index/post', pi.WeeklyPost.as_view()),
+    path('prorabs', pr.Prorabs.as_view()),
+    path('prorabs/<int:pk>', pr.ProrabDetail.as_view()),
+    path('prorab-payouts', pr.ProrabPayouts.as_view()),
+    path('prorab-payouts/<int:pk>', pr.ProrabPayouts.as_view()),
     path('catalog/duplicates/scan', ca.DuplicateScan.as_view()),
     path('catalog/duplicates/<int:pk>', ca.DuplicateDecide.as_view()),
     path('payouts', v.Payouts.as_view()),
