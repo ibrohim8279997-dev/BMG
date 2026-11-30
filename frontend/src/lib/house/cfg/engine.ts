@@ -5,9 +5,11 @@ import type { Design, Roof, Season } from '../design';
 import { applySet, disposeSets, initTextures, onProgress } from '../materials/loader';
 import type { Opt, PartType } from './catalog';
 import { furnish } from './furnish';
+import { mergeGroup } from './geo';
 import { Lighting } from './lighting';
 import { disposeModels } from './models';
 import { layout, type Layout } from './parts';
+import type { Program } from './plan';
 import { Post } from './post';
 import { detectTier, FpsMeter, lower, settingsFor, type QualityPick, type Tier } from './quality';
 import { Walker } from './walk';
@@ -108,26 +110,27 @@ export function createConfigurator(canvas: HTMLCanvasElement, ev: Events) {
       o.traverse((x) => {
         const m = x as THREE.Mesh;
         if (m.geometry && !m.userData.shared) m.geometry.dispose();   // GLB geometry is cached across rebuilds
-        if (m.material) [m.material].flat().forEach((k) => { if (k.userData.shared) return; k.userData.disposed = true; k.dispose(); });
+        if (m.material) [m.material].flat().forEach((k) => { if (k.userData.shared) return; k.userData.disposed = true; if (k.userData.ownMap) (k as THREE.MeshBasicMaterial).map?.dispose(); k.dispose(); });
       });
     }
     parts = []; meshes = []; guides = []; yard = null;
   }
 
-  /** (Re)builds every part from the design; `look` gives the material of each part type. */
-  function build(d: Design, roof: Roof, look: (t: PartType) => Opt) {
+  /** (Re)builds every part from the design; `look` gives the material of each part type, `prog` the rooms / flats to lay out. */
+  function build(d: Design, roof: Roof, look: (t: PartType) => Opt, prog?: Program) {
     const keep = selected ? ud(selected).id : null;
-    clear(); lay = layout(d, roof);
+    clear(); lay = layout(d, roof, prog);
     for (const def of lay.defs) {
       const g = new THREE.Group(), main = new THREE.MeshPhysicalMaterial({ roughness: 0.85 });
       def.build(g, main);
+      if (def.type !== 'interior') mergeGroup(g);   // the interior merges itself (around its model slots)
       const mats = new Set<THREE.Material>();
       const pickable = def.type !== 'interior';
-      g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.userData.part = g; if (pickable) meshes.push(m); [m.material].flat().forEach((k) => mats.add(k)); } });
+      g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = !m.userData.noShadow; m.receiveShadow = true; m.userData.part = g; if (pickable) meshes.push(m); [m.material].flat().forEach((k) => mats.add(k)); } });
       mats.forEach((m) => { m.userData.base = m.opacity; });
-      const inLevel = !level || def.level === level;
+      const fade = fadeOf(def.level);
       g.userData = { id: def.id, type: def.type, level: def.level, floor: def.floor, ex: def.ex, reveal: def.reveal, main, mats: [...mats],
-        d: inLevel ? 1 : 0.12, dt: inLevel ? 1 : 0.12, lift: 0, flash: 0, sel: false, lo: -1 } satisfies U;
+        d: fade, dt: fade, lift: 0, flash: 0, sel: false, lo: -1 } satisfies U;
       if (def.type !== 'interior') paint(main, look(def.type));
       scene.add(g); parts.push(g);
     }
@@ -137,7 +140,7 @@ export function createConfigurator(canvas: HTMLCanvasElement, ev: Events) {
         new THREE.LineDashedMaterial({ color: 0x8a96a3, dashSize: 0.25, gapSize: 0.25, transparent: true }));
       l.computeLineDistances(); scene.add(l); guides.push(l);
     });
-    yard = buildYard(d, lay.hx, lay.hz, lay.doorX, lay.plinth); scene.add(yard.group);
+    yard = buildYard(d, lay.hx, lay.hz, lay.doorX, lay.plinth); mergeGroup(yard.group); scene.add(yard.group);
     if (walking && walker.floor >= lay.floors.length) walker.goFloor(0);
     const R = Math.max(yard.radius * 0.8, Math.max(lay.hx, lay.hz, lay.height / 2) * 1.6 + lay.maxEx * 0.6);
     light.fit(new THREE.Vector3(0, 0, 0), R, lay.maxEx);
@@ -147,10 +150,15 @@ export function createConfigurator(canvas: HTMLCanvasElement, ev: Events) {
     if (again) select(again, false); else if (keep) ev.onSelect(null);
   }
 
+  /** Focused level: solid; below it a ghost for context; above it gone, like a real section (a 16-storey JK would be fog). */
+  function fadeOf(lv: string) {
+    if (!level || lv === level || !lay) return 1;
+    return lay.levels.indexOf(lv) > lay.levels.indexOf(level) ? 0 : 0.12;
+  }
   function setLevel(l: string) {
     if (walking) { if (/^f\d+$/.test(l)) { walker.goFloor(Number(l.slice(1))); state(); } return; }
     level = l;
-    parts.forEach((p) => { ud(p).dt = !l || ud(p).level === l ? 1 : 0.12; });
+    parts.forEach((p) => { ud(p).dt = fadeOf(ud(p).level); });
     if (l) eT = 1;
     if (/^f\d+$/.test(l)) wantInside();
     if (selected && l && ud(selected).level !== l) select(null);
@@ -268,14 +276,15 @@ export function createConfigurator(canvas: HTMLCanvasElement, ev: Events) {
       const u = ud(p);
       u.d = ease(u.d, u.dt, k, 1e-3); u.lift = ease(u.lift, u.sel ? 1 : 0, kk, 1e-3); u.flash = Math.max(0, u.flash - dt * 2);
       const hs = u.sel ? 0.28 : p === hover ? 0.1 : 0;
-      const y = u.ex * ee + u.lift * 0.18, rv = u.reveal ? ee : 1, vis = rv > 0.01;
+      const y = u.ex * ee + u.lift * 0.18, rv = u.reveal ? ee : 1, vis = rv * u.d > 0.004;
       if (p.position.y !== y || p.visible !== vis) { p.position.y = y; p.visible = vis; shifted = true; }
       const glow = Math.max(hs, u.flash * 0.5);
       if (u.main.emissiveIntensity !== glow) { u.main.emissive.setHex(0xff8a3d); u.main.emissiveIntensity = glow; moving = true; }
       const op = rv * u.d;
       if (Math.abs(op - u.lo) > 0.002 || (op !== u.lo && (op === 0 || op === 1 || op === u.dt))) {
         u.lo = op; moving = true;
-        u.mats.forEach((m) => { m.opacity = m.userData.base * op; const tr = m.opacity < 0.999 || m.userData.base < 1; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } });
+        u.mats.forEach((m) => { m.opacity = m.userData.base * (m.userData.ownMap ? op * op * op : op);   // plan labels vanish on ghosted levels
+          const tr = m.opacity < 0.999 || m.userData.base < 1 || !!m.userData.ownMap; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } });
       }
     }
     if (shifted) { moving = true; shadowDirty = true; }

@@ -10,6 +10,8 @@ import './HouseConfigurator.css';
 import { Design, geometryPayload, metrics } from '@/lib/house/design';
 import { current, DEFAULT_LOCAL, LocalPick, PART_TYPES, pick, type PartType } from '@/lib/house/cfg/catalog';
 import type { Configurator, PartInfo, ViewState } from '@/lib/house/cfg/engine';
+import type { Names, Program } from '@/lib/house/cfg/plan';
+import { ROOM_TYPES, type ComplexMix, type Room } from '@/lib/house/program';
 import { QUALITY_PICKS, type QualityPick } from '@/lib/house/cfg/quality';
 
 /** Floors the 3D model shows per object type (the estimate itself accepts more for complexes). */
@@ -26,11 +28,11 @@ const TABS: Tab[] = ['size', 'yard', 'interior', 'view'];
 type View = 'exterior' | 'cutaway' | 'walk';
 const VIEWS: View[] = ['exterior', 'cutaway', 'walk'];
 
-type Props = { design: Design; onChange: (d: Design) => void; type: string; zones: string[]; onZone: (z: string) => void };
+type Props = { design: Design; onChange: (d: Design) => void; type: string; zones: string[]; onZone: (z: string) => void; rooms?: Room[]; mix?: ComplexMix };
 
 /** Layered 3D house configurator: explode the house into foundation, floors (slab, walls, openings, frame, wiring) and roof,
  *  click any part to dress it in the shop's materials and see the matching products in stock. Dimensions drive the estimate. */
-export default function HouseConfigurator({ design: d, onChange, type, zones, onZone }: Props) {
+export default function HouseConfigurator({ design: d, onChange, type, zones, onZone, rooms, mix }: Props) {
   const t = useT(), lang = useLang(), { mode } = useMode();
   const canvas = useRef<HTMLCanvasElement>(null), eng = useRef<Configurator | null>(null);
   const features = useFeatures();
@@ -72,11 +74,16 @@ export default function HouseConfigurator({ design: d, onChange, type, zones, on
   // geometry: rebuild when a dimension changes (materials are re-applied in the same pass)
   const geo = geometryPayload(d, type);
   // the yard and the generated interior are part of the build, so their settings rebuild too
-  const geoSig = JSON.stringify([geo, d.ground, d.season, d.extras, d.style, d.paint, d.tileMat, !apt && d.basement, d.basementHeight]);
+  // what the visitor entered drives the plan: a JK's flats always (the type itself is behind its switch), a house's or flat's rooms
+  // behind the 3D-interior switch; otherwise the interior stays the generated one
+  const names: Names = { room: Object.fromEntries(ROOM_TYPES.map((r) => [r, t(`room.${r}`)])), free: t('cfg.plan.free'), core: t('cfg.plan.core'),
+    corridor: t('cfg.plan.corridor'), apt: t('cfg.plan.apt'), unit: t('studio.unit_m2'), m: t('cfg.plan.m'), dec: lang === 'en' ? '.' : ',' };
+  const prog: Program | undefined = type === 'complex' && mix ? { mix, names } : features['3d_interior'] && rooms?.length ? { rooms, names } : undefined;
+  const geoSig = JSON.stringify([geo, d.ground, d.season, d.extras, d.style, d.paint, d.tileMat, !apt && d.basement, d.basementHeight, prog]);
   const lookOf = (k: PartType) => current(k, d, local);
   useEffect(() => {
     const e = eng.current; if (!ready || !e) return;
-    e.build({ ...d, floors: geo.floors, basement: !apt && d.basement }, geo.roof_type as Design['roofType'], lookOf);
+    e.build({ ...d, floors: geo.floors, basement: !apt && d.basement }, geo.roof_type as Design['roofType'], lookOf, prog);
     PART_TYPES.forEach((k) => { painted.current[k] = JSON.stringify(lookOf(k)); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, geoSig]);

@@ -239,7 +239,7 @@ export default function Calc() {
       <h1>{t('calc.title')}</h1>
       <Disclaimer />
       {!obj && buyer && !loading && <ProjectDescribe onApply={describe} />}
-      <HouseConfigurator design={design} onChange={setDesign} type={f.type} zones={zones} onZone={toggle} />
+      <HouseConfigurator design={design} onChange={setDesign} type={f.type} zones={zones} onZone={toggle} rooms={prog.rooms} mix={prog.mix} />
       <div className="calc2">
         <div>
           <div className="card">

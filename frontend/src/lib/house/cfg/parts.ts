@@ -5,6 +5,7 @@ import type { Design, Roof } from '../design';
 import type { PartType } from './catalog';
 import { bx, boxGeo } from './geo';
 import { buildInterior, interiorMats, planFloor } from './interior';
+import { planFor, type Program } from './plan';
 import { grid, holes, shellOpenings, shellWalls } from './shell';
 import type { WalkFloor } from './walk';
 
@@ -45,8 +46,11 @@ function gableEnd(g: THREE.Group, m: THREE.Material, hz: number, rise: number, z
 }
 const spread = (from: number, to: number, n: number) => Array.from({ length: n }, (_, i) => (n === 1 ? (from + to) / 2 : from + ((to - from) * i) / (n - 1)));
 
-export function layout(d: Design, roof: Roof): Layout {
-  const L = d.length, W = d.width, N = Math.max(1, Math.round(d.floors)), H = d.floorHeight;
+/** `prog` lays the storeys out from the visitor's rooms or apartment mix (plan.ts); without it the interior is generated.
+ *  A complex is `sections` sections of d.length side by side. */
+export function layout(d: Design, roof: Roof, prog?: Program): Layout {
+  const sections = prog?.mix ? Math.max(1, Math.round(prog.mix.sections)) : 1;
+  const L = d.length * sections, W = d.width, N = Math.max(1, Math.round(d.floors)), H = d.floorHeight;
   const hx = L / 2, hz = W / 2, t = 0.3, F = 0.6, s = H / 2.6, o = 0.45;
   const defs: Def[] = [], levelY: Record<string, number> = { foundation: F / 2 };
   // basement: a monolithic box below the ground floor (only the plinth shows outside). In the cutaway everything above it
@@ -74,15 +78,18 @@ export function layout(d: Design, roof: Roof): Layout {
       const step = new THREE.MeshStandardMaterial({ color: 0x9c968c, roughness: 0.9 }), n = Math.max(6, Math.round(BH / 0.18));
       for (let k = 0; k < n; k++) bx(g, step, 1.0, (BH * (k + 1)) / n, 0.28, -hx + t + 0.6, yB + (BH * (k + 1)) / n / 2, -hz + t + 0.3 + k * 0.28);
     } });
+    // the visitor's basement rooms (no windows down there: nothing to keep partitions off)
+    const bp = planFor(prog, sections, { ...gr, xs: [], zs: [] }, 0, L, W, true);
+    if (bp) { const bm = interiorMats(d); defs.push({ id: 'basement_int', level: 'basement', type: 'interior', floor: 0, ex: BH + 0.6 + 0.7 * s, reveal: false, build: (g) => buildInterior(g, bp, bm, yB + 0.05, BH - 0.05, d.style, false) }); }
   }
 
   for (let i = 0; i < N; i++) {
     const y0 = F + i * H, yb = y0 + 0.2, h = H - 0.2, lv = `f${i}`, base = up + (0.8 + i * 2.2) * s, ex = base + 0.8 * s, last = i === N - 1;
     levelY[lv] = y0 + H / 2;
-    const hs = holes(gr, i, yb), plan = planFloor(gr, i, L, W), im = interiorMats(d);   // per storey: fading one level must not fade another
+    const hs = holes(gr, i, yb), plan = planFor(prog, sections, gr, i, L, W) ?? planFloor(gr, i, L, W), im = interiorMats(d);   // per storey: fading one level must not fade another
     floors.push({ y: yb, segs: plan.segs, boxes: plan.boxes, spawn: plan.spawn });
     defs.push({ id: `${lv}_slab`, level: lv, type: 'slab', floor: i + 1, ex: base, reveal: false, build: (g, m) => { bx(g, m, L + 0.1, 0.2, W + 0.1, 0, y0 + 0.1, 0); if (i > 0) ceiling(g, y0); } });
-    defs.push({ id: `${lv}_int`, level: lv, type: 'interior', floor: i + 1, ex: base, reveal: false, build: (g) => buildInterior(g, plan, im, yb, h, d.style) });
+    defs.push({ id: `${lv}_int`, level: lv, type: 'interior', floor: i + 1, ex: base, reveal: false, build: (g) => buildInterior(g, plan, im, yb, h, d.style, sections === 1 && !prog?.mix) });
     defs.push({ id: `${lv}_walls`, level: lv, type: 'walls', floor: i + 1, ex, reveal: false, build: (g, m) => {
       shellWalls(g, m, im.paint, hx, hz, yb, h, hs);
       if (last && (roof === 'gable' || roof === 'mono')) {
