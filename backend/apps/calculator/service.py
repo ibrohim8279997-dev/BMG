@@ -1,66 +1,28 @@
 import math
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import Q
 
 from apps.ai import service as ai
 from apps.catalog.models import Category, Offer
+from apps.core.lang import by_lang
 from apps.core.models import Setting
 
+from .geometry import BASIS_UNIT, ROOF_TYPES, geometry, zone_basis  # noqa: F401  (ROOF_TYPES re-exported for views)
 from .models import ConsumptionNorm
+from .norms import ROOF_WASTE, standard, to_offer_units
 
-ZONES = ('walls', 'floor', 'ceiling', 'roof')
-CEILING_HEIGHT = 2.8        # m
-APARTMENT_WALL_RATIO = 2.5  # wall area / floor area, typical rule of thumb
-ROOF_FACTOR = 1.25          # roof area vs footprint (slope allowance)
+ZONES = ('walls', 'floor', 'ceiling', 'roof', 'structure')
 
 
 class NormsUnavailable(Exception):
     pass
 
 
-ROOF_TYPES = ('gable', 'hip', 'mono', 'flat')
-OVERHANG = 1.08             # eaves overhang allowance on roof area
-
-
-def has_geometry(obj):
-    return bool(getattr(obj, 'length', None) and getattr(obj, 'width', None))
-
-
-def roof_area(obj):
-    """Roof surface from real dimensions: footprint / cos(pitch) for sloped roofs, footprint for flat ones."""
-    foot = float(obj.length) * float(obj.width)
-    kind = getattr(obj, 'roof_type', '') or 'gable'
-    if kind == 'flat':
-        return foot * 1.03
-    pitch = math.radians(min(70, max(5, int(getattr(obj, 'roof_pitch', None) or 30))))
-    return foot / math.cos(pitch) * OVERHANG
-
-
 def zone_area(obj, zone):
-    """Geometric basis of a zone (m2). Uses the real length x width x height when the 3D designer supplied them,
-    otherwise rough rules of thumb. All figures are approximations."""
-    area, floors = float(obj.area), max(1, obj.floors)
-    if has_geometry(obj) and obj.type != 'apartment':
-        length, width = float(obj.length), float(obj.width)
-        height = float(getattr(obj, 'floor_height', None) or CEILING_HEIGHT)
-        if zone in ('floor', 'ceiling'):
-            return length * width * floors
-        if zone == 'roof':
-            return roof_area(obj)
-        if zone == 'walls':
-            return 2 * (length + width) * height * floors
-        raise ValueError(zone)
-    if zone in ('floor', 'ceiling'):
-        return area
-    if zone == 'roof':
-        return 0.0 if obj.type == 'apartment' else area / floors * ROOF_FACTOR
-    if zone == 'walls':
-        if obj.type == 'apartment':
-            return area * APARTMENT_WALL_RATIO
-        side = math.sqrt(area / floors)
-        return 4 * side * CEILING_HEIGHT * floors
-    raise ValueError(zone)
+    """Area (m2) a "per 1 m2 of this zone" DB norm applies to. Built-in norms use their own basis (norms.py)."""
+    return geometry(obj)[zone_basis(obj.type, zone)]
 
 
 def ensure_norms(obj_type, zone, user=None):
@@ -96,9 +58,53 @@ def ensure_norms(obj_type, zone, user=None):
     return out
 
 
+
+
+@dataclass
+class Spec:
+    """One material line to compute: built-in norm or DB norm, normalised."""
+    key: str
+    category: Category
+    basis: str
+    per_m2: float
+    unit: str
+    notes: dict
+    source: str
+    reviewed: bool
+
+
+def _db_spec(n, obj_type, zone):
+    note = n.note or ''
+    return Spec(f'db_{n.category.slug}', n.category, zone_basis(obj_type, zone), float(n.per_m2), n.unit,
+                {'uz': note, 'ru': note, 'en': note}, n.source, n.reviewed)
+
+
+def norms_for(obj_type, zone, user=None, cats=None):
+    """Lines for one zone of one object type, in priority order:
+    1. DB norms staff wrote or reviewed (they replace the built-in norm of the same category in this zone);
+    2. built-in engineering norms (norms.py) for categories the catalog has;
+    3. only when neither covers the zone: older DB norms or, failing that, AI-researched norms (cached, unreviewed)."""
+    if obj_type == 'apartment' and zone in ('roof', 'structure'):
+        return []
+    cats = cats if cats is not None else {c.slug: c for c in Category.objects.all()}
+    db = list(ConsumptionNorm.objects.filter(object_type=obj_type, zone=zone).select_related('category'))
+    trusted = [n for n in db if n.reviewed or n.source == 'staff']
+    taken = {n.category.slug for n in trusted}
+    out = [_db_spec(n, obj_type, zone) for n in trusted]
+    for s in standard(obj_type, zone):
+        if s.category in cats and s.category not in taken:
+            out.append(Spec(s.key, cats[s.category], s.basis, s.per_m2, s.unit, s.note, 'standard', True))
+    if out:
+        return out
+    if zone == 'structure' and not db:
+        return []        # no concrete/rebar categories in the catalog: nothing to buy, no AI guess
+    return [_db_spec(n, obj_type, zone) for n in (db or ensure_norms(obj_type, zone, user))]
+
+
 def candidate_offers(category, city):
     cat_ids = [category.id] + list(category.children.values_list('id', flat=True))
-    qs = (Offer.objects.filter(active=True, stock__gt=0, seller__status='approved', product__category_id__in=cat_ids)
+    from apps.catalog.models import live_offers
+    qs = (live_offers().filter(product__category_id__in=cat_ids)
           .select_related('product', 'seller').prefetch_related('seller__delivery_rules').order_by('price'))
     city_l = city.strip().lower()
     out = []
@@ -109,30 +115,50 @@ def candidate_offers(category, city):
     return out
 
 
+def _num(x):
+    """Decimal-safe string: whole numbers without decimals, others with up to 2."""
+    d = Decimal(str(round(x, 2)))
+    return str(d.quantize(Decimal('1')) if d == d.to_integral() else d.normalize())
+
+
+def offer_option(o, dcost, need, spec):
+    qty, assumed = to_offer_units(need, spec.unit, o.product.unit, o.product.name, spec.category.slug)
+    mismatch = qty is None
+    if mismatch:   # the seller's unit cannot be converted: shown with a warning, never preferred over a convertible one
+        qty = math.ceil(need - 1e-9)
+    if o.stock < Decimal(str(qty)):
+        return None
+    return {'offer_id': o.id, 'product': o.product.name, 'seller_id': o.seller_id, 'seller': o.seller.company_name,
+            'unit_price': str(o.price), 'unit': o.product.unit, 'qty': _num(qty),
+            'line_total': str((o.price * Decimal(str(qty))).quantize(Decimal('0.01'))), 'delivery': str(dcost),
+            'unit_mismatch': mismatch, 'assumed_pack': assumed}
+
+
 def calculate(obj, zones, user=None):
+    geo = geometry(obj)
+    cats = {c.slug: c for c in Category.objects.all()}
     lines, sellers_delivery = [], {}
     for zone in zones:
-        area = zone_area(obj, zone)
-        if area <= 0:
-            continue
-        for norm in ensure_norms(obj.type, zone, user):
-            qty = math.ceil(area * float(norm.per_m2))
-            cands = candidate_offers(norm.category, obj.city)
-            options = []
-            for o, dcost in cands:
-                if o.stock < qty:
-                    continue
-                options.append({'offer_id': o.id, 'product': o.product.name, 'seller_id': o.seller_id,
-                                'seller': o.seller.company_name, 'unit_price': str(o.price), 'unit': o.product.unit,
-                                'line_total': str(o.price * qty), 'delivery': str(dcost),
-                                'unit_mismatch': bool(norm.unit and o.product.unit and
-                                                      norm.unit.lower() != o.product.unit.lower())})
-            options.sort(key=lambda x: Decimal(x['line_total']))
-            lines.append({'zone': zone, 'category': norm.category.slug, 'category_names': {
-                              'uz': norm.category.name_uz, 'ru': norm.category.name_ru, 'en': norm.category.name_en},
-                          'qty': qty, 'unit': norm.unit, 'note': norm.note, 'norm_source': norm.source,
-                          'norm_reviewed': norm.reviewed, 'best': options[0] if options else None,
-                          'alternatives': options[1:4]})
+        for spec in norms_for(obj.type, zone, user, cats):
+            area = geo[spec.basis]
+            if area <= 0:
+                continue
+            per = spec.per_m2
+            if spec.source == 'standard' and spec.basis == 'roof':
+                per *= ROOF_WASTE.get(geo['info']['roof_type'], 1.1)
+            need = area * per
+            options = [x for x in (offer_option(o, d, need, spec) for o, d in candidate_offers(spec.category, obj.city)) if x]
+            options.sort(key=lambda x: (x['unit_mismatch'], Decimal(x['line_total'])))
+            best = options[0] if options else None
+            lines.append({'zone': zone, 'key': spec.key, 'category': spec.category.slug, 'category_names': {
+                              'uz': spec.category.name_uz, 'oz': spec.category.name('oz'), 'ru': spec.category.name_ru,
+                              'en': spec.category.name_en},
+                          'basis': spec.basis, 'basis_area': _num(area), 'basis_unit': BASIS_UNIT.get(spec.basis, 'm2'), 'per_m2': f'{round(per, 4):g}',
+                          'need': _num(need), 'need_unit': spec.unit,
+                          'qty': best['qty'] if best else _num(math.ceil(need - 1e-9)), 'unit': best['unit'] if best else spec.unit,
+                          'note': spec.notes.get('ru', ''), 'notes': {**spec.notes, 'oz': by_lang(spec.notes, 'oz')},
+                          'norm_source': spec.source,
+                          'norm_reviewed': spec.reviewed, 'best': best, 'alternatives': options[1:4]})
     total = Decimal('0')
     for ln in lines:
         b = ln['best']
@@ -140,7 +166,14 @@ def calculate(obj, zones, user=None):
             total += Decimal(b['line_total'])
             sellers_delivery[b['seller_id']] = Decimal(b['delivery'])
     delivery = sum(sellers_delivery.values(), Decimal('0'))
-    return {'lines': lines, 'goods_total': str(total), 'delivery_total': str(delivery),
+    bases = {k: v for k, v in geo.items() if k not in ('info', 'rooms', 'apartment_types', 'warnings')}
+    labour = None
+    if Setting.get('feature_masters'):        # approximate labour from masters' own prices (median in the city)
+        from apps.masters.labour import estimate
+        labour = estimate(lines, obj.city)
+    return {'lines': lines, 'goods_total': str(total), 'delivery_total': str(delivery), 'labour': labour,
             'total': str(total + delivery), 'approximate': True,
+            'geometry': {**geo['info'], 'bases': bases, 'room_list': geo['rooms'], 'apartment_types': geo.get('apartment_types', []),
+                         'warnings': geo['warnings']},
             'large_object': float(obj.area) >= float(Setting.get('large_object_area')) or obj.type == 'complex',
             'disclaimer': ai.DISCLAIMER}

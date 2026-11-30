@@ -47,3 +47,21 @@ class SavedCard(models.Model):
     masked = models.CharField(max_length=24, blank=True)          # e.g. 8600 **** **** 1234
     verified = models.BooleanField(default=False)                 # true after the SMS code from Click is confirmed
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class InstallmentApplication(models.Model):
+    """The client pays an order in installments through a licensed operator (from 2027-01-01 under Central Bank
+    supervision, at most 12 months). The operator pays BMG the order amount; BMG sees a normally paid order."""
+    class Status(models.TextChoices):
+        CREATED = 'created'
+        APPROVED = 'approved'
+        DECLINED = 'declined'
+
+    order = models.OneToOneField('orders.Order', on_delete=models.PROTECT, related_name='installment')
+    provider = models.CharField(max_length=20)
+    months = models.PositiveSmallIntegerField()
+    external_id = models.CharField(max_length=80, blank=True, db_index=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.CREATED, db_index=True)
+    raw = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)

@@ -128,6 +128,8 @@ export function SizePanel({ d, apt, floors: [fmin, fmax], set }: { d: Design; ap
       <Num id="cfg-w" label={t('studio.width')} value={d.width} min={3} max={60} step={0.1} suffix={u} onChange={(v) => set({ width: v })} />
       {!apt && <Num id="cfg-f" label={t('studio.floors')} value={clamp(d.floors, fmin, fmax)} min={fmin} max={fmax} step={1} suffix="" onChange={(v) => set({ floors: v })} />}
       <Num id="cfg-h" label={t('studio.floor_height')} value={d.floorHeight} min={2.4} max={4} step={0.05} suffix={u} onChange={(v) => set({ floorHeight: v })} />
+      {!apt && <label className="check" style={{ marginTop: 10 }}><input type="checkbox" checked={d.basement} onChange={(e) => set({ basement: e.target.checked })} />{t('prog.basement')}</label>}
+      {!apt && d.basement && <Num id="cfg-b" label={t('prog.basement_h')} value={d.basementHeight} min={2.2} max={4.5} step={0.05} suffix={u} onChange={(v) => set({ basementHeight: v })} />}
       {!apt && (
         <div className="hs-chips-wrap"><span className="cfg-label">{t('studio.roof_type')}</span>
           <div className="hs-chips" role="radiogroup" aria-label={t('studio.roof_type')}>

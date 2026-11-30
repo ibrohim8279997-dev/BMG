@@ -3,9 +3,11 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Icon from './Icon';
 import { useLang, useT } from './Providers';
+import { objectTypes, useFeatures } from '@/lib/features';
 
 export default function HeroCalc() {
   const t = useT();
+  const features = useFeatures();
   const lang = useLang();
   const router = useRouter();
   const [f, setF] = useState({ type: 'house', area: '120', floors: '2' });
@@ -15,7 +17,7 @@ export default function HeroCalc() {
       <div className="row">
         <div><label htmlFor="hty">{t('calc.type')}</label>
           <select id="hty" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
-            {['apartment', 'house', 'complex'].map((x) => <option key={x} value={x}>{t(`type.${x}`)}</option>)}</select></div>
+            {objectTypes(features).map((x) => <option key={x} value={x}>{t(`type.${x}`)}</option>)}</select></div>
         <div><label htmlFor="har">{t('calc.area')}</label>
           <input id="har" type="number" min="5" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} /></div>
         <div><label htmlFor="hfl">{t('calc.floors')}</label>

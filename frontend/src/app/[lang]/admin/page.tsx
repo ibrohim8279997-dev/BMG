@@ -8,6 +8,7 @@ import Icon from '@/components/Icon';
 import ImportWizard from '@/components/ImportWizard';
 import { useLang, useT } from '@/components/Providers';
 import { api, money } from '@/lib/api';
+import { useFeatures } from '@/lib/features';
 import './admin.css';
 
 export default function AdminPage() {
@@ -49,8 +50,8 @@ function Login({ onDone }: { onDone: () => void }) {
 type Nav = [tab: string, perm: string, icon: string];
 const GROUPS: [string, Nav[]][] = [
   ['main', [['home', '', 'grid']]],
-  ['people', [['sellers', 'sellers', 'users'], ['imports', 'catalog', 'box'], ['applications', 'sellers', 'file'], ['commission', 'sellers', 'chart'], ['quality', 'sellers', 'star'], ['flags', 'sellers', 'warn']]],
-  ['money', [['orders', 'orders', 'box'], ['payouts', 'finance', 'card'], ['analytics', 'finance', 'chart'], ['reports', 'finance', 'file'], ['model', 'finance', 'calc']]],
+  ['people', [['sellers', 'sellers', 'users'], ['imports', 'catalog', 'box'], ['duplicates', 'catalog', 'box'], ['masters', 'sellers', 'users'], ['applications', 'sellers', 'file'], ['commission', 'sellers', 'chart'], ['quality', 'sellers', 'star'], ['flags', 'sellers', 'warn']]],
+  ['money', [['orders', 'orders', 'box'], ['payouts', 'finance', 'card'], ['analytics', 'finance', 'chart'], ['funnel', 'finance', 'chart'], ['reports', 'finance', 'file'], ['model', 'finance', 'calc']]],
   ['accounting', [['accounting', 'accounting', 'book']]],
   ['support', [['complaints', 'support', 'chat'], ['reviews', 'support', 'star'], ['content', 'catalog', 'file']]],
   ['system', [['settings', 'settings', 'gear'], ['crm', 'settings', 'arrow'], ['roles', 'roles', 'shield'], ['audit', 'audit', 'shield']]],
@@ -67,8 +68,10 @@ function badges(ov: any): Record<string, number> {
 }
 
 function Panel({ me, onLogout, t }: { me: any; onLogout: () => void; t: (k: string, v?: any) => string }) {
-  const can = (p: string) => !p || me.permissions.includes('*') || me.permissions.includes(p);
-  const groups = GROUPS.map(([g, items]) => [g, items.filter(([, p]) => can(p))] as [string, Nav[]]).filter(([, i]) => i.length);
+  const features = useFeatures();
+  const frozen: Record<string, boolean> = { model: !features.finance_model, crm: !features.crm };
+  const can = (p: string, tab?: string) => !(tab && frozen[tab]) && (!p || me.permissions.includes('*') || me.permissions.includes(p));
+  const groups = GROUPS.map(([g, items]) => [g, items.filter(([tab, p]) => can(p, tab))] as [string, Nav[]]).filter(([, i]) => i.length);
   const tabs = groups.flatMap(([, i]) => i.map(([x]) => x));
   const [tab, setTabState] = useState('home');
   const [ov, setOv] = useState<any>(null);
@@ -117,6 +120,9 @@ function Panel({ me, onLogout, t }: { me: any; onLogout: () => void; t: (k: stri
         {tab === 'complaints' && <Complaints t={t} />}
         {tab === 'audit' && <Audit t={t} />}
         {tab === 'orders' && <Orders t={t} />}
+        {tab === 'duplicates' && <Duplicates t={t} />}
+        {tab === 'funnel' && <Funnel t={t} />}
+        {tab === 'masters' && <MastersAdmin t={t} />}
         {tab === 'payouts' && <Payouts t={t} />}
         {tab === 'roles' && <Roles t={t} superuser={me.superuser} />}
         {tab === 'analytics' && <Analytics t={t} />}
@@ -281,12 +287,106 @@ function Orders({ t }: any) {
   async function refund(id: number, fault: string) {
     setErr(null); try { await api(`/admin-api/orders/${id}/refund`, { body: { fault } }); load(); } catch (e: any) { setErr(e.error); }
   }
+  async function courierDone(id: number, sellerId: number) {
+    setErr(null); try { await api(`/admin-api/orders/${id}/courier-delivered`, { body: { seller_id: sellerId } }); load(); } catch (e: any) { setErr(e.error); }
+  }
   return (
-    <div className="card table-wrap"><ErrorText code={err} /><table><thead><tr><th>#</th><th>{t('admin.status')}</th><th>{t('calc.total')}</th><th>{t('admin.paid')}</th><th>{t('admin.refund')}</th></tr></thead>
+    <div className="card table-wrap"><ErrorText code={err} /><table><thead><tr><th>#</th><th>{t('admin.status')}</th><th>{t('calc.total')}</th><th>{t('admin.paid')}</th><th>{t('addr.title')}</th><th>{t('admin.refund')}</th></tr></thead>
       <tbody>{rows?.map((o: any) => (
         <tr key={o.id}><td>{o.id}</td><td><span className={`tag ${o.status === 'completed' ? 'ok' : o.status === 'cancelled' ? 'bad' : ''}`}>{t(`status.${o.status}`)}</span></td><td className="n">{o.total}</td><td className="n">{o.amount_paid}</td>
+          <td className="small">{o.city}{o.address ? `, ${o.address}` : ''}{o.parts?.map((p: any) => (
+            <div key={p.seller_id}>{p.delivery_by === 'bmg' ? '🛵 ' : ''}{p.seller}: {t(`stage.${p.stage}`)}
+              {p.delivery_by === 'bmg' && o.status === 'paid' && ['accepted', 'shipping'].includes(p.stage) &&
+                <button className="btn ghost small" onClick={() => courierDone(o.id, p.seller_id)}>{t('admin.courier_done')}</button>}</div>))}</td>
           <td className="actions" style={{ margin: 0 }}>{o.amount_paid !== '0.00' && o.status !== 'cancelled' && ['client', 'seller', 'bmg'].map((f) =>
             <button key={f} className="btn ghost small" onClick={() => confirm(t('admin.refund_confirm')) && refund(o.id, f)}>{t(`fault.${f}`)}</button>)}</td></tr>))}</tbody></table></div>
+  );
+}
+
+const WORKS = ['masonry', 'plaster', 'screed', 'tile', 'paint', 'drywall', 'roofing', 'concrete', 'windows', 'doors'];
+const EMPTY_MASTER = { id: 0, name: '', phone: '', city: 'Tashkent', about: '', verified: false, active: true, prices: [] as any[] };
+
+function MastersAdmin({ t }: any) {
+  const { rows, err, load, setErr } = useList('/admin-api/masters');
+  const [m, setM] = useState<any>(null);
+  const price = (w: string) => m.prices.find((p: any) => p.work === w)?.price ?? '';
+  function setPrice(w: string, v: string) {
+    const rest = m.prices.filter((p: any) => p.work !== w);
+    setM({ ...m, prices: v ? [...rest, { work: w, price: v }] : rest });
+  }
+  async function save() {
+    setErr(null);
+    try {
+      await api(m.id ? `/admin-api/masters/${m.id}` : '/admin-api/masters', { method: m.id ? 'PUT' : 'POST', body: m });
+      setM(null); load();
+    } catch (e: any) { setErr(e.error); }
+  }
+  return (
+    <div className="card"><ErrorText code={err} />
+      <p className="muted small">{t('masters.admin_hint')}</p>
+      {!m && <button className="btn" onClick={() => setM({ ...EMPTY_MASTER })}>{t('masters.add')}</button>}
+      {m && <div className="adm-form">
+        {['name', 'phone', 'city', 'about'].map((k) => <div className="field" key={k}><label htmlFor={`m-${k}`}>{t(`masters.f.${k}`)}</label>
+          <input id={`m-${k}`} value={m[k]} onChange={(e) => setM({ ...m, [k]: e.target.value })} /></div>)}
+        <label className="check"><input type="checkbox" checked={m.verified} onChange={(e) => setM({ ...m, verified: e.target.checked })} />{t('masters.verified')}</label>
+        <label className="check"><input type="checkbox" checked={m.active} onChange={(e) => setM({ ...m, active: e.target.checked })} />{t('masters.active')}</label>
+        {WORKS.map((w) => <div className="field" key={w}><label htmlFor={`p-${w}`}>{t(`work.${w}`)}, UZS</label>
+          <input id={`p-${w}`} type="number" min={0} value={price(w)} onChange={(e) => setPrice(w, e.target.value)} /></div>)}
+        <div className="actions"><button className="btn" onClick={save}>{t('save')}</button><button className="btn ghost" onClick={() => setM(null)}>✕</button></div>
+      </div>}
+      <div className="table-wrap"><table><tbody>{rows?.map((x: any) => (
+        <tr key={x.id}><td><b>{x.name}</b><div className="muted small">{x.city} · {x.phone}</div></td>
+          <td>{x.verified && <span className="tag ok">{t('masters.verified')}</span>} {!x.active && <span className="tag bad">{t('masters.inactive')}</span>}</td>
+          <td className="small">{x.prices.map((p: any) => `${t(`work.${p.work}`)}: ${p.price}`).join(' · ')}</td>
+          <td><button className="btn ghost small" onClick={() => setM({ ...x, prices: x.prices.map((p: any) => ({ work: p.work, price: p.price })) })}>{t('masters.edit')}</button></td></tr>))}</tbody></table></div>
+    </div>
+  );
+}
+
+function Funnel({ t }: any) {
+  const [days, setDays] = useState(30);
+  const { rows } = useList(`/admin-api/analytics/funnel?days=${days}`);
+  const steps = rows?.steps || [];
+  const top = Math.max(1, ...steps.map((s: any) => s.actors));
+  return (
+    <div className="card">
+      <div className="actions">{[7, 30, 90].map((d) => <button key={d} className={`btn small ${days === d ? '' : 'ghost'}`} onClick={() => setDays(d)}>{t('funnel.days', { n: d })}</button>)}</div>
+      <p className="muted small">{t('funnel.hint')}</p>
+      <table><tbody>{steps.map((s: any) => (
+        <tr key={s.step}><td style={{ width: '30%' }}>{t(`funnel.step.${s.step}`)}</td>
+          <td><div style={{ background: 'var(--accent)', height: 14, borderRadius: 4, width: `${Math.round((100 * s.actors) / top)}%`, minWidth: 2 }} /></td>
+          <td className="n">{s.actors}</td>
+          <td className="n muted small">{s.from_prev != null ? `${s.from_prev}%` : '—'}</td></tr>))}</tbody></table>
+    </div>
+  );
+}
+
+function Duplicates({ t }: any) {
+  const { rows, err, load, setErr } = useList('/admin-api/catalog/duplicates');
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<any>(null);
+  async function scan() {
+    setErr(null); setBusy(true);
+    try { setFound(await api('/admin-api/catalog/duplicates/scan', { body: {} })); load(); } catch (e: any) { setErr(e.error); }
+    setBusy(false);
+  }
+  async function decide(id: number, action: string) {
+    setErr(null); try { await api(`/admin-api/catalog/duplicates/${id}`, { body: { action } }); load(); } catch (e: any) { setErr(e.error); }
+  }
+  const card = (p: any) => <div><b>{p.name}</b><div className="muted small">{p.category} · {t('dup.offers')}: {p.offers}{p.brand ? ` · ${p.brand}` : ''}</div></div>;
+  return (
+    <div className="card"><ErrorText code={err} />
+      <p className="muted small">{t('dup.hint')}</p>
+      <button className="btn" disabled={busy} onClick={scan}>{busy ? '…' : t('dup.scan')}</button>
+      {found && <span className="small"> {t('dup.found')}: {found.same_key + found.ai}</span>}
+      {rows && rows.length === 0 && <p className="adm-empty">{t('admin.empty')}</p>}
+      <div className="table-wrap"><table><tbody>{rows?.map((d: any) => (
+        <tr key={d.id}><td>{card(d.source)}</td><td>→</td><td>{card(d.target)}</td>
+          <td><span className="tag">{t(`dup.reason.${d.reason}`)}</span></td>
+          <td className="actions" style={{ margin: 0 }}>
+            <button className="btn small" onClick={() => confirm(t('dup.merge_confirm')) && decide(d.id, 'merge')}>{t('dup.merge')}</button>
+            <button className="btn ghost small" onClick={() => decide(d.id, 'reject')}>{t('dup.reject')}</button></td></tr>))}</tbody></table></div>
+    </div>
   );
 }
 

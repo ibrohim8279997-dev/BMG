@@ -11,6 +11,7 @@ import { Cormorant_Garamond, Inter, Manrope } from 'next/font/google';
 import FooterGroup from '@/components/FooterGroup';
 import InstallButton from '@/components/InstallButton';
 import Logo from '@/components/Logo';
+import Intro, { introInit } from '@/components/Intro';
 import { serverApi } from '@/lib/api';
 import './globals.css';
 import './studio.css';
@@ -54,9 +55,10 @@ export default async function RootLayout({ children, params }: { children: React
         <meta name="theme-color" content="#11100d" media="(prefers-color-scheme: dark)" />
         {/* Browsers hide the nonce attribute from the DOM after load (it reads back as ""), so React would flag a
             server/client attribute mismatch here; the nonce still works, so suppress the warning on this element only. */}
-        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInit + modeInit }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInit + modeInit + introInit }} />
       </head>
       <body>
+        <Intro />
         <Providers lang={lang} dict={dict}>
           <a className="skip" href="#main">{dict['skip']}</a>
           <Header />

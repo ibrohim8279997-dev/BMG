@@ -36,6 +36,7 @@ def resp(code, text='{}', headers=None):
 class CrmBase(Base):
     def setUp(self):
         super().setUp()
+        self.enable('crm')
         self.s = self.seller(delivery=1000)
         self.o = self.offer(self.s, price=10000, stock=500)
         self.c = self.user()

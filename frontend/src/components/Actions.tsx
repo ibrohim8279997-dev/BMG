@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { track } from '@/lib/track';
 import { api } from '@/lib/api';
 import { clearPending, loginUrl, peekPending, savePending } from '@/lib/pending';
 import { ErrorText, notifyCart } from './Bits';
@@ -17,7 +18,7 @@ export function AddToCart({ offerId, compact = false }: { offerId: number; compa
   const [done, setDone] = useState(false);
   async function put(q: string) {
     setErr(null);
-    try { await api('/api/v1/cart', { body: { offer_id: offerId, qty: q } }); setDone(true); notifyCart(); }
+    try { await api('/api/v1/cart', { body: { offer_id: offerId, qty: q } }); setDone(true); notifyCart(); track('add_to_cart'); }
     catch (e: any) { setErr(e.error); }
   }
   function add() {

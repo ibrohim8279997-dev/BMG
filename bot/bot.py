@@ -5,6 +5,7 @@ then sends a one-time sign-in link. /login gives a fresh link. Login codes reque
 Talks to the BMG backend only through /api/v1/bot/* with X-Bot-Secret. Needs: requests."""
 import logging
 import os
+import re
 import time
 
 import requests
@@ -37,6 +38,9 @@ T = {
     'need_start': {'uz': 'Avval /start bosing.', 'ru': 'Сначала нажмите /start.', 'en': 'Press /start first.'},
     'error': {'uz': 'Xatolik, keyinroq urinib ko‘ring.', 'ru': 'Ошибка, попробуйте позже.', 'en': 'Error, try again later.'},
 }
+
+
+PRICE_LINE = re.compile(r'^\s*\d{1,10}\s+[\d\s.,]+$', re.M)
 
 
 def tx(key, lang, **kw):
@@ -101,8 +105,12 @@ class Bot:
             if code == 200:
                 return self.send_link(cid, lang, 'login', d['login_url'])
             return self.say(cid, tx('staff' if d.get('error') == 'use_admin_login' else 'need_start', lang))
+        if text.split('@')[0] in ('/narxlar', '/prices', '/цены'):
+            return self.prices(cid, sender, lang, '')
         if msg.get('contact'):
             return self.on_contact(cid, sender, msg['contact'], st)
+        if st['step'] != 'company' and PRICE_LINE.match(text):      # "ID price [stock]" lines from a seller
+            return self.prices(cid, sender, lang, text)
         if st['step'] == 'company' and text:
             st['company'] = text[:200]
             return self.ask_consent(cid, st)
@@ -133,12 +141,30 @@ class Bot:
         self.say(cid, tx('consent', lang, privacy=f'{self.site}/{lang}/legal/privacy', terms=f'{self.site}/{lang}/legal/terms'),
                  {'inline_keyboard': [[{'text': tx('accept', lang), 'callback_data': 'accept'}]]})
 
+    def prices(self, cid, sender, lang, text):
+        code, d = self.be('prices', telegram_id=sender.get('id'), text=text)
+        if code == 200:
+            return self.say(cid, d.get('text', ''))
+        return self.say(cid, tx('need_start' if code == 404 else 'error', lang))
+
+    def seller_button(self, q, cid, uid, data):
+        """Order answer / "prices unchanged": the backend acts; the buttons under the message are replaced."""
+        code, d = self.be('seller-action', telegram_id=uid, data=data)
+        msg = q.get('message') or {}
+        if code == 200:
+            self.tg('editMessageReplyMarkup', chat_id=cid, message_id=msg.get('message_id'),
+                    reply_markup={'inline_keyboard': d.get('buttons') or []})
+            return self.say(cid, d.get('text', ''))
+        return self.say(cid, tx('need_start' if code == 404 else 'error', 'ru'))
+
     def on_button(self, q):
         self.tg('answerCallbackQuery', callback_query_id=q.get('id'))
         cid = ((q.get('message') or {}).get('chat') or {}).get('id')
         uid, data = (q.get('from') or {}).get('id'), q.get('data', '')
         if not cid:
             return
+        if data.startswith(('so:', 'of:')):
+            return self.seller_button(q, cid, uid, data)
         st = self.state.setdefault(cid, {'lang': None, 'step': 'lang'})
         if data.startswith('lang:') and data[5:] in ('uz', 'ru', 'en'):
             st.update(lang=data[5:], step='contact')

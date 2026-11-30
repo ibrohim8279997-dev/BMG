@@ -14,5 +14,6 @@ urlpatterns = [
     path('sellers/me/imports/<int:pk>/confirm', v.ImportConfirm.as_view()),
     path('sellers/me/imports/<int:pk>/images', v.ImportImages.as_view()),
     path('sellers/me/offers', v.MyOffers.as_view()),
+    path('sellers/me/offers/confirm', v.MyOffersConfirm.as_view()),
     path('sellers/me/offers/<int:pk>', v.MyOfferDetail.as_view()),
 ]

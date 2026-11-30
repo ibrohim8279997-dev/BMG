@@ -23,3 +23,15 @@ self.addEventListener('fetch', (e) => {
     })));
   }
 });
+// Web Push (only when BMG turned it on and the user agreed): show the message, open the page on click.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'BMG', { body: d.body || '', icon: '/logo-mark.png', data: { url: d.url || '/' } }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin);
+  if (url.origin !== self.location.origin) return;            // never open another site
+  e.waitUntil(self.clients.openWindow(url.href));
+});

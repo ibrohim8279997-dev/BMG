@@ -243,3 +243,16 @@ class Overview(AdminBase):
             out['accounting'] = acc.attention()
             out['vat_threshold'] = acc.vat_threshold()
         return Response(out)
+
+
+class Funnel(AdminBase):
+    """Unique visitors/clients per step over the last N days (7-180): where people drop off."""
+    required_perm = 'finance'
+
+    def get(self, request):
+        from apps.core.events import funnel
+        try:
+            days = min(180, max(7, int(request.query_params.get('days', 30))))
+        except ValueError:
+            days = 30
+        return Response(funnel(days))

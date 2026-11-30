@@ -12,4 +12,6 @@ urlpatterns = [
     path('payments/cards/<int:pk>/topup', cards.CardTopUpView.as_view()),
     path('payments/cards/<int:pk>/pay-order', cards.CardPayOrderView.as_view()),
     path('payments/click', ClickCallback.as_view()),
+    path('orders/<int:pk>/installment', views.OrderInstallment.as_view()),
+    path('payments/installments/<str:provider>/callback', views.InstallmentCallback.as_view()),
 ]

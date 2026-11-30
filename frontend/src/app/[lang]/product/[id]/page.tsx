@@ -27,6 +27,7 @@ export default async function Product({ params }: P) {
   if (!p) notFound();
   const jsonLd = {
     '@context': 'https://schema.org', '@type': 'Product', name: p.name, category: p.category.name,
+    ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}),
     offers: p.offers.length ? {
       '@type': 'AggregateOffer', priceCurrency: 'UZS', lowPrice: p.offers[0].price,
       highPrice: p.offers[p.offers.length - 1].price, offerCount: p.offers.length,
@@ -41,6 +42,11 @@ export default async function Product({ params }: P) {
         <div>
           <h1 style={{ fontSize: 'clamp(1.7rem,3.4vw,2.5rem)' }}>{p.name}</h1>
           {p.offers[0] && <div className="price" style={{ fontSize: '1.7rem' }}>{t('catalog.from')} {fmt(p.offers[0].price, lang)}{p.unit && <span className="muted small"> / {p.unit}</span>}</div>}
+          {(p.brand || p.grade || p.weight_kg) && <p className="small">
+            {p.brand && <span className="tag">{t('product.brand')}: {p.brand}</span>}{' '}
+            {p.grade && <span className="tag">{t('product.grade')}: {p.grade}</span>}{' '}
+            {p.weight_kg && <span className="tag">{t('product.weight')}: {Number(p.weight_kg)} kg</span>}</p>}
+          {p.description && <p>{p.description}</p>}
           <p className="muted small">{t('product.prices_note')}</p>
           <div className="table-wrap card" style={{ padding: 8, marginTop: 14 }}>
             <table>

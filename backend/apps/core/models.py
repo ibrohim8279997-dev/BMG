@@ -8,13 +8,23 @@ class Setting(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     DEFAULTS = {
-        'prepayment_percent': 5,            # % of order, kept by BMG
+        'prepayment_percent': 2,            # % of order, kept by BMG (buyer panel: 1-3% acceptable, 5% was a stop factor)
         'prepayment_min_order_sum': 0,      # below this -> no prepayment (UZS)
-        'prepayment_cash_percent': 5,       # prepayment when rest is paid in cash
+        'prepayment_cash_percent': 2,       # prepayment when rest is paid in cash
+        'prepayment_first_order_free': True,  # a client's first order carries no service fee
         'cash_commission_percent': 0,       # commission on goods in cash orders; seller owes it, netted from payouts
         'seller_identity_check': False,     # off by default
         'default_commission_percent': 3,    # BMG agent fee, % of the deal; a seller may have its own rate
         'order_payment_ttl_minutes': 60,    # unpaid orders are cancelled after this and their stock returns (0 = never)
+        'seller_accept_minutes': 120,       # working minutes a seller has to accept a paid order (0 = no deadline)
+        'work_hour_start': 9,               # Tashkent working hours for that deadline
+        'work_hour_end': 19,
+        'offer_stale_remind_days': 5,       # seller is asked in Telegram to confirm prices not updated this long
+        'offer_stale_hide_days': 7,         # offers not confirmed this long are hidden from the site (0 = never)
+        'bmg_courier_max_kg': 30,           # a seller's part up to this weight is delivered by the BMG courier (0 = off)
+        'bmg_courier_price': 30000,         # UZS per pickup (one seller's part), paid online, kept by BMG
+        'bmg_courier_cities': 'Tashkent',   # comma-separated cities the BMG courier serves
+        'ops_telegram_chat_id': '',         # BMG operations Telegram group: courier tasks
         'max_open_unpaid_orders': 3,        # per client; blocks reserving a seller's whole stock with unpaid orders
         'delivery_cost_max': 5000000,       # UZS per delivery rule: delivery is not commissioned, so it is capped
         'ai_daily_calls_per_user': 300,     # AI calls per user per day (0 = no cap); staff are not capped
@@ -33,6 +43,16 @@ class Setting(models.Model):
         'bmg_bank_name': '',
         'bmg_bank_account': '',
         'bmg_bank_mfo': '',
+        # frozen until there is traction (2026-11-28): code stays, a superadmin switch turns each back on
+        'feature_finance_model': False,     # superadmin financial model
+        'feature_crm': False,               # sending order events to the CRM (events are still recorded)
+        'feature_3d_interior': False,       # 3D house: generated interior and walk-through view
+        'feature_complex_object': False,    # calculator object type "residential complex"
+        # P2, ready behind switches until partners sign
+        'feature_installments': False,      # pay an order in installments through a licensed operator
+        'installment_provider': '',         # uzum_nasiya | alif | anor | test
+        'feature_masters': False,           # masters (ustalar) directory and labour prices in the estimate
+        'feature_web_push': False,          # browser push notifications (needs VAPID keys)
         'einvoice_api_enabled': False,      # direct e-invoice operator API: a stub until an operator is chosen
         'support_phone': '',                # BMG complaint contacts shown on seller profiles and footer
         'support_telegram': '',
@@ -60,3 +80,23 @@ class LegalDocument(models.Model):
     class Meta:
         unique_together = [('slug', 'version')]
         ordering = ['slug', '-version']
+
+
+class Event(models.Model):
+    """Funnel step (calculator -> result -> cart -> order -> paid). No IP, no phone: an actor is a hashed random
+    browser id or the user id. Client steps come from the browser; order steps are written by the server."""
+    STEPS = ('calc_started', 'calc_done', 'add_to_cart', 'checkout_open', 'order_created', 'order_paid')
+    name = models.CharField(max_length=20, db_index=True)
+    actor = models.CharField(max_length=64, db_index=True)       # sha256(browser id) or "u<user id>"
+    user = models.ForeignKey('accounts.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    props = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
+def track(name, user=None, actor='', **props):
+    if name not in Event.STEPS:
+        return None
+    if user is not None and not actor:
+        actor = f'u{user.pk}'
+    return Event.objects.create(name=name, user=user, actor=actor[:64] or 'unknown',
+                                props={k: v for k, v in list(props.items())[:5]})

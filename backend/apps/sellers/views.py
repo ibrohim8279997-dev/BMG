@@ -237,7 +237,8 @@ class SellerList(APIView):
     def get(self, request):
         from apps.catalog.models import Offer
         lang = request.query_params.get('lang', 'ru')
-        lang = lang if lang in ('uz', 'ru', 'en') else 'ru'
+        from apps.core.lang import clean, field, show
+        lang = clean(lang)
         q = (request.query_params.get('q') or '').strip()[:80]
         qs = Seller.objects.filter(status='approved').prefetch_related('delivery_rules').order_by('company_name', 'id')
         if q:
@@ -245,9 +246,9 @@ class SellerList(APIView):
         out = []
         for s in qs[:100]:
             cats = (Offer.objects.filter(seller=s, active=True)
-                    .values_list(f'product__category__name_{lang}', flat=True).distinct())
+                    .values_list(f'product__category__name_{field(lang)}', flat=True).distinct())
             out.append({'id': s.id, 'company_name': s.company_name, 'description': s.description[:240],
-                        'categories': sorted({c for c in cats if c}), 'regions': [r.region for r in s.delivery_rules.all()],
+                        'categories': sorted({show(c, lang) for c in cats if c}), 'regions': [r.region for r in s.delivery_rules.all()],
                         'verified_by_bmg': s.approved_at is not None})
         return Response(out)
 

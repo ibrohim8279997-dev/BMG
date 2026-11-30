@@ -1,9 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import AddressForm, { Address, addressBody, emptyAddress } from '@/components/AddressForm';
 import { ErrorText, RequireAuth } from '@/components/Bits';
 import { useLang, useT } from '@/components/Providers';
 import { api, money } from '@/lib/api';
+import { track } from '@/lib/track';
 
 export default function CartPage() {
   return <RequireAuth role="client"><Cart /></RequireAuth>;
@@ -18,8 +20,14 @@ function Cart() {
   const [order, setOrder] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
   const [wallet, setWallet] = useState<any>(null);
+  const [addr, setAddr] = useState<Address>(emptyAddress);
+  useEffect(() => {   // the last address is remembered on this device (builders order to the same site again and again)
+    try { const a = JSON.parse(localStorage.getItem('bmg.addr') || 'null'); if (a) setAddr({ ...emptyAddress, ...a, delivery_date: '' }); } catch { /* none */ }
+  }, []);
   const load = useCallback(async () => {
-    setItems(await api('/api/v1/cart'));
+    const rows = await api('/api/v1/cart');
+    if (rows.length) track('checkout_open');
+    setItems(rows);
     setWallet(await api('/api/v1/wallet'));
   }, []);
   useEffect(() => { load().catch(() => {}); }, [load]);
@@ -27,7 +35,11 @@ function Cart() {
   async function remove(id: number) { await api(`/api/v1/cart/${id}`, { method: 'DELETE' }); load(); }
   async function checkout() {
     setErr(null);
-    try { setOrder(await api('/api/v1/orders', { body: { city, payment_mode: mode } })); await load(); }
+    try {
+      setOrder(await api('/api/v1/orders', { body: { city, payment_mode: mode, ...addressBody(addr) } }));
+      try { localStorage.setItem('bmg.addr', JSON.stringify(addr)); } catch { /* private mode */ }
+      await load();
+    }
     catch (e: any) { setErr(e.error); }
   }
   async function pay() {
@@ -43,7 +55,9 @@ function Cart() {
         <div className="card">
           <h3>{t('order.number')} #{order.id} <span className="tag">{t(`status.${order.status}`)}</span></h3>
           <p>{t('calc.goods')}: {money(order.goods_total, lang)} · {t('calc.delivery')}: {money(order.delivery_total, lang)}</p>
+          {Number(order.bmg_delivery_total) > 0 && <p className="muted small">🛵 {t('order.bmg_courier_note')}: {money(order.bmg_delivery_total, lang)}</p>}
           <p className="price">{t('calc.total')}: {money(order.total, lang)}</p>
+          <p className="muted small">📍 {order.city}, {order.delivery.address}{order.delivery.delivery_date ? ` · 🗓 ${order.delivery.delivery_date}` : ''}</p>
           <p>{t('order.prepayment')}: <strong>{money(order.prepayment, lang)}</strong> <span className="muted small">({t('order.prepayment_note')})</span></p>
           {order.status === 'pending_payment' && (
             <>
@@ -73,7 +87,8 @@ function Cart() {
                   <option value="full">{t('order.mode_full')}</option><option value="cash">{t('order.mode_cash')}</option></select></div>
             </div>
             <p className="muted small">{t('order.mode_hint')}</p>
-            <button className="btn" onClick={checkout}>{t('order.create')}</button>
+            <AddressForm value={addr} onChange={setAddr} />
+            <button className="btn" style={{ marginTop: 16 }} disabled={addr.address.trim().length < 5} onClick={checkout}>{t('order.create')}</button>
             <ErrorText code={err} />
           </div>
         </>

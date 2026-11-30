@@ -69,7 +69,7 @@ def create_deals(order):
     sids = sorted(by_seller)
     totals = [to_sum(sum(i.line_total for i in by_seller[s])) + to_sum(sum(i.delivery_cost for i in by_seller[s]))
               for s in sids]
-    held = allocate(to_sum(order.amount_paid), totals)
+    held = allocate(to_sum(order.amount_paid - order.bmg_delivery_total), totals)   # the courier fee is BMG's
     today = timezone.localdate()
     bmg_vat = bmg_vat_applies(today)
     vat_rate = Setting.get('vat_rate')
@@ -155,6 +155,21 @@ def mark_paid_out(deal_ids, staff, ref):
         if d.payment_mode == 'full':     # the payable was credited to the seller ledger at delivery
             SellerLedger.objects.create(seller=d.seller, kind='payout', amount=-dec(d.payout), order=d.order)
     return reg
+
+
+@transaction.atomic
+def refund_seller(order, seller, staff=None):
+    """One seller's part refunded (seller rejected / did not answer): that deal alone gets the refund treatment.
+    Returns the deal's held amount (what the client paid for this part), or None when there is no open deal."""
+    from . import documents
+    d = Deal.objects.select_for_update().filter(order=order, seller=seller).first()
+    if d is None or d.status == Deal.Status.REFUNDED:
+        return None
+    for doc in d.documents.filter(status__in=['posted', 'draft']).exclude(kind='storno'):
+        documents.storno(doc, staff, reason='refund')
+    d.status, d.refunded_at = Deal.Status.REFUNDED, timezone.now()
+    d.save(update_fields=['status', 'refunded_at'])
+    return d.held
 
 
 @transaction.atomic

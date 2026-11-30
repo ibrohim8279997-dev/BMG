@@ -15,3 +15,4 @@ frontend/.env
 .next-test/
 .last-deploy
 .next.bak/
+.render-cache/

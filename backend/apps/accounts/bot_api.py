@@ -138,3 +138,36 @@ class BotTokenLoginView(APIView):
         t.used = True
         t.save(update_fields=['used'])
         return finish_login(request, t.user)
+
+
+def user_by_telegram(tid):
+    """The account behind a Telegram user: its own telegram_id, or the phone it linked through the bot."""
+    if tid is None:
+        return None
+    u = User.objects.filter(telegram_id=tid).first()
+    if u is None:
+        link = TelegramLink.objects.filter(telegram_id=tid).first()
+        u = User.objects.filter(phone=link.phone).first() if link else None
+    return u if u is not None and u.role != 'staff' else None
+
+
+class BotSellerAction(BotView):
+    """A button under a bot message (order answer, "prices unchanged"). Returns the reply and the new buttons."""
+    def post(self, request):
+        from apps.notify.actions import handle_button
+        user = user_by_telegram(_tg_id(request.data.get('telegram_id')))
+        if user is None:
+            return Response({'error': 'not_registered'}, status=404)
+        text, rows = handle_button(user, str(request.data.get('data', ''))[:64])
+        return Response({'text': text, 'buttons': rows})
+
+
+class BotPrices(BotView):
+    """/prices lists the seller's offers; a message of "ID price [stock]" lines updates them."""
+    def post(self, request):
+        from apps.notify.actions import price_list, price_update
+        user = user_by_telegram(_tg_id(request.data.get('telegram_id')))
+        if user is None:
+            return Response({'error': 'not_registered'}, status=404)
+        text = str(request.data.get('text') or '')[:5000]
+        return Response({'text': price_update(user, text) if text.strip() else price_list(user)})

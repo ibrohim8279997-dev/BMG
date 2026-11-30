@@ -21,7 +21,7 @@ INSTALLED_APPS = [
     'apps.core', 'apps.accounts', 'apps.audit', 'apps.uploads', 'apps.sellers',
     'apps.catalog', 'apps.ai', 'apps.calculator', 'apps.payments', 'apps.orders',
     'apps.support',
-    'apps.accounting', 'apps.crm', 'apps.adminpanel',
+    'apps.accounting', 'apps.crm', 'apps.adminpanel', 'apps.notify', 'apps.masters',
 ]
 
 MIDDLEWARE = [
@@ -95,7 +95,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'anon': '120/min', 'user': '300/min', 'login_code': '10/hour', 'login_verify': '30/hour',
         'ai': '20/min', 'calc_preview': '30/min', 'apply': '10/hour', 'admin_login': '10/hour', 'reveal': '30/hour', 'upload': '30/hour', 'card': '60/hour',
-        'import_view': '30/min',
+        'import_view': '30/min', 'events': '120/min',
         'crm_read': env('CRM_READ_RATE', default='120/min'),
     },
     'NUM_PROXIES': env.int('NUM_PROXIES', default=0),  # number of reverse proxies in front
@@ -153,6 +153,10 @@ CRM_BASE_URL = env('CRM_BASE_URL', default='')               # https://crm.examp
 CRM_API_KEY = env('CRM_API_KEY', default='')                 # nxk_... created in the CRM, scope crm.write
 CRM_WEBHOOK_SECRET = env('CRM_WEBHOOK_SECRET', default='')   # HMAC-SHA256 signing secret
 CRM_HTTP_TIMEOUT = env.float('CRM_HTTP_TIMEOUT', default=15)
+INSTALLMENT_TEST_SECRET = env('INSTALLMENT_TEST_SECRET', default='')
+VAPID_PUBLIC_KEY = env('VAPID_PUBLIC_KEY', default='')      # Web Push (feature_web_push); generate once, keep private key secret
+VAPID_PRIVATE_KEY = env('VAPID_PRIVATE_KEY', default='')
+VAPID_SUBJECT = env('VAPID_SUBJECT', default='mailto:support@example.uz')   # staging only: enables the 'test' operator
 BMG_CRM_READ_KEY = env('BMG_CRM_READ_KEY', default='')       # the CRM's read-only key for /api/crm/v1 (empty = off)
 CRM_READ_ALLOWED_IPS = env.list('CRM_READ_ALLOWED_IPS', default=[])   # empty = any IP (the key is still required)
 CRM_READ_REQUIRE_HTTPS = env.bool('CRM_READ_REQUIRE_HTTPS', default=True)

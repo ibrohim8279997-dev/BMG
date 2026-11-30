@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildCsp, makeNonce } from '@/lib/csp';
 
-const LANGS = ['uz', 'ru', 'en'];
+const LANGS = ['uz', 'oz', 'ru', 'en'];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (LANGS.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`))) {
+  if (pathname.startsWith('/render/')) return NextResponse.next();   // server render API and cached images
+  if (pathname === '/render' || LANGS.some((l) => pathname === `/${l}` || pathname.startsWith(`/${l}/`))) {   // pages (and the headless render stage)
     const nonce = makeNonce();
-    const csp = buildCsp(nonce, { dev: process.env.NODE_ENV !== 'production', google: !!process.env.GOOGLE_CLIENT_ID, captcha: !!process.env.TURNSTILE_SITE_KEY });
+    const yandex = !!process.env.YANDEX_MAPS_API_KEY && /^\/(uz|oz|ru|en)\/cart\/?$/.test(pathname);
+    const csp = buildCsp(nonce, { dev: process.env.NODE_ENV !== 'production', google: !!process.env.GOOGLE_CLIENT_ID,
+      captcha: !!process.env.TURNSTILE_SITE_KEY, yandex });
     const headers = new Headers(req.headers);
     headers.set('x-nonce', nonce);
     headers.set('Content-Security-Policy', csp);

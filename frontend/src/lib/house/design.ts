@@ -15,6 +15,8 @@ export type Design = {
   wall: WallMat; wallColor: string; roofMat: RoofMat; roofColor: string; trimColor: string; doorColor: string; frameColor: string; frameMat: FrameMat;
   extras: Record<Extra, boolean>; season: Season; ground: Ground; time: number;
   style: Style; floorMat: FloorMat; tileMat: TileMat; paint: string;
+  /** Basement under the house (or under each JK section): its own rooms in the estimate, drawn below ground in 3D. */
+  basement: boolean; basementHeight: number;
 };
 
 export const WALL_MATS: WallMat[] = ['brick', 'brick_yellow', 'clinker', 'bark', 'lamb', 'gasblock', 'stone', 'travertine', 'wood', 'fibro', 'cassette', 'concrete', 'sandwich'];
@@ -68,18 +70,19 @@ export const DEFAULT_DESIGN: Design = {
   length: 12, width: 9, floors: 2, floorHeight: 2.8, roofType: 'gable', roofPitch: 30,
   wall: 'lamb', wallColor: '#f1ede4', roofMat: 'metal', roofColor: '#3a3d42', trimColor: '#f3f0ea', doorColor: '#3b2a20', frameColor: '#3c4146', frameMat: 'pvc',
   extras: { chimney: true, porch: true, garage: false, balcony: false, solar: false, pool: false, fence: true, trees: true, shutters: false },
-  season: 'summer', ground: 'lawn', time: 14, style: 'modern', ...STYLE_PRESET.modern,
+  season: 'summer', ground: 'lawn', time: 14, style: 'modern', ...STYLE_PRESET.modern, basement: false, basementHeight: 2.5,
 };
 
-export const LIMITS = { length: [3, 60], width: [3, 60], floors: [1, 8], floorHeight: [2.4, 4], roofPitch: [10, 55] } as const;
+export const LIMITS = { length: [3, 60], width: [3, 60], floors: [1, 8], floorHeight: [2.4, 4], roofPitch: [10, 55], basementHeight: [2.2, 4.5] } as const;
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, Number.isFinite(v) ? v : a));
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
-/** Numbers the estimate is based on: they mirror the backend formulas (apps/calculator/service.py). */
+/** Numbers the estimate is based on: they mirror the backend formulas (apps/calculator/geometry.py). */
 export function metrics(d: Design) {
   const foot = d.length * d.width;
   const pitch = d.roofType === 'flat' ? 0 : (d.roofPitch * Math.PI) / 180;
-  const roofArea = d.roofType === 'flat' ? foot * 1.03 : (foot / Math.cos(pitch)) * 1.08;
+  // flat: footprint + 0.3 m membrane upturn on the parapet; sloped: plan with 0.5 m eaves each side, along the slope
+  const roofArea = d.roofType === 'flat' ? foot + 2 * (d.length + d.width) * 0.3 : ((d.length + 1) * (d.width + 1)) / Math.cos(pitch);
   return {
     foot, area: foot * d.floors, perimeter: 2 * (d.length + d.width), height: d.floorHeight * d.floors,
     wallArea: 2 * (d.length + d.width) * d.floorHeight * d.floors, roofArea,
@@ -119,6 +122,7 @@ export function loadDesign(): Design | null {
     if (NATURAL.has(d.wall) && !WALL_COLORS[d.wall].includes(d.wallColor.toLowerCase())) d.wallColor = WALL_COLORS[d.wall][0];
     if (NATURAL.has(d.roofMat) && !ROOF_COLORS[d.roofMat].includes(d.roofColor.toLowerCase())) d.roofColor = ROOF_COLORS[d.roofMat][0];
     d.length = clamp(d.length, 3, 300); d.width = clamp(d.width, 3, 300); d.floors = clamp(Math.round(d.floors), 1, 100);
+    d.basement = d.basement === true; d.basementHeight = clamp(Number(d.basementHeight) || 2.5, 2.2, 4.5);
     d.floorHeight = clamp(d.floorHeight, 2.4, 4); d.roofPitch = clamp(d.roofPitch, 10, 55); d.time = clamp(d.time, 0, 24);
     return d;
   } catch { return null; }

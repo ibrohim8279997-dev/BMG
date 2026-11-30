@@ -20,6 +20,8 @@ class ObjectRequest(models.Model):
     floor_height = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True)
     roof_type = models.CharField(max_length=8, blank=True, default='')
     roof_pitch = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Room program (calculator/program.py): rooms with type and size, or a JK apartment mix. Empty = typical layout.
+    program = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 
@@ -38,3 +40,16 @@ class ConsumptionNorm(models.Model):
 
     class Meta:
         unique_together = [('object_type', 'zone', 'category')]
+
+
+class EstimateShare(models.Model):
+    """A builder (prorab) shares an estimate with a client by link: the object is recalculated on every view with live
+    prices, the builder's markup is built into each price (never shown), sellers are hidden."""
+    token = models.CharField(max_length=40, unique=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='estimate_shares')
+    title = models.CharField(max_length=120, blank=True)
+    params = models.JSONField()                      # validated object fields + zones
+    markup_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    revoked = models.BooleanField(default=False)
+    views = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)

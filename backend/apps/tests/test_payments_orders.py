@@ -139,6 +139,7 @@ class WalletTests(Base):
 class OrderFlow(Base):
     def setUp(self):
         super().setUp()
+        self.legacy_fee()
         self.s = self.seller(delivery=1000)
         self.o = self.offer(self.s, price=10000, stock=50, cost=6000)
         self.c = self.user()
@@ -148,7 +149,7 @@ class OrderFlow(Base):
         return self.api.post('/api/v1/cart', {'offer_id': (offer or self.o).id, 'qty': qty}, format='json')
 
     def order(self, mode='full', city='Tashkent'):
-        return self.api.post('/api/v1/orders', {'city': city, 'payment_mode': mode}, format='json')
+        return self.api.post('/api/v1/orders', {'city': city, 'payment_mode': mode, 'address': 'Chilonzor 1-5'}, format='json')
 
     def fund(self, amount):
         wallet.change(self.c, Decimal(amount), 'topup')
@@ -166,7 +167,7 @@ class OrderFlow(Base):
 
     def test_client_cannot_inject_prices(self):
         self.cart(1)
-        r = self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'full', 'total': '1',
+        r = self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'full', 'address': 'Chilonzor 1-5', 'total': '1',
                                              'goods_total': '1', 'prepayment': '0'}, format='json').json()
         self.assertEqual(r['total'], '11000.00')
 
@@ -182,9 +183,19 @@ class OrderFlow(Base):
         self.assertEqual((r['prepayment'], r['status']), ('0.00', 'paid'))   # nothing to pay online
 
     def test_prepayment_percent_configurable(self):
-        Setting.objects.create(key='prepayment_percent', value=10)
+        Setting.objects.filter(key='prepayment_percent').update(value=10)
         self.cart(10)
         self.assertEqual(self.order().json()['prepayment'], '10100.00')
+
+    def test_new_defaults_first_order_free_then_two_percent(self):
+        Setting.objects.filter(key__startswith='prepayment_').delete()     # back to the shipped defaults
+        self.cart(10)
+        first = self.order().json()
+        self.assertEqual(first['prepayment'], '0.00')                    # first order: no service fee
+        self.fund('200000')
+        self.assertEqual(self.api.post(f"/api/v1/orders/{first['id']}/pay").json()['status'], 'paid')
+        self.cart(10)
+        self.assertEqual(self.order().json()['prepayment'], '2020.00')   # 2% of 101 000
 
     def test_insufficient_funds_then_pay(self):
         self.cart(10)
@@ -199,7 +210,7 @@ class OrderFlow(Base):
         self.assertEqual(self.cart(999).status_code, 400)                  # more than stock
         self.cart(1)
         self.assertEqual(self.order(city='Nukus').json()['error'], 'no_delivery_to_city')
-        self.assertEqual(self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'x'}, format='json').status_code, 400)
+        self.assertEqual(self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'x', 'address': 'Chilonzor 1-5'}, format='json').status_code, 400)
 
     def test_no_oversell(self):
         self.cart(40)
@@ -356,6 +367,10 @@ class OrderFlow(Base):
 
 
 class CashCommissionTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.legacy_fee()
+
     def _cash_order(self, pct):
         from apps.core.models import Setting
         from apps.orders import services as svc

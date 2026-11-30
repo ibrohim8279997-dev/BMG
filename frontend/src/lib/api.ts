@@ -55,5 +55,23 @@ export async function serverApi<T = any>(path: string): Promise<T | null> {
 
 export function money(v: string | number, lang: string): string {
   const n = Number(v);
-  return new Intl.NumberFormat(lang === 'uz' ? 'uz-UZ' : lang === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 0 }).format(n) + ' UZS';
+  const loc: Record<string, string> = { uz: 'uz-UZ', oz: 'uz-Cyrl-UZ', ru: 'ru-RU', en: 'en-US' };
+  return new Intl.NumberFormat(loc[lang] || 'ru-RU', { maximumFractionDigits: 0 }).format(n) + ' UZS';
+}
+
+/** POST that returns a file (PDF/Word) and saves it in the browser. Same CSRF and error handling as api(). */
+export async function downloadFile(path: string, body: unknown, fallbackName: string): Promise<void> {
+  await ensureCsrf();
+  const res = await fetch(path, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfCookie() } });
+  if (!res.ok) {
+    let data: any = null;
+    try { data = await res.json(); } catch { /* empty */ }
+    throw { status: res.status, error: data?.error || (res.status === 429 ? 'rate_limited' : 'server_error'), data } as ApiError;
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

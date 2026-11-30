@@ -1,3 +1,5 @@
+import re
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -11,19 +13,77 @@ from apps.catalog.models import Offer
 from apps.core.permissions import IsClient
 from apps.sellers.views import IsApprovedSeller
 
-from . import services as svc
+from . import lifecycle, services as svc
 from .services import m
 from .models import CartItem, Order, OrderItem, PayoutRequest, SellerLedger
 
 
+SLOTS = ('', 'morning', 'day', 'evening')
+
+
+def clean_delivery(data):
+    """Delivery address fields from the checkout form. Returns (fields, error_code)."""
+    def text(key, n):
+        return str(data.get(key) or '').strip()[:n]
+    out = {'address': text('address', 300), 'landmark': text('landmark', 200), 'comment': text('comment', 500),
+           'contact_phone': text('contact_phone', 20), 'delivery_slot': text('delivery_slot', 8),
+           'unloading': data.get('unloading') is True}
+    if len(out['address']) < 5:
+        return None, 'address_required'
+    if out['delivery_slot'] not in SLOTS or (out['contact_phone'] and not re.fullmatch(r'\+?[0-9 ()-]{7,20}', out['contact_phone'])):
+        return None, 'invalid_request'
+    lat, lng = data.get('lat'), data.get('lng')
+    if lat not in (None, '') or lng not in (None, ''):
+        try:
+            lat, lng = Decimal(str(lat)).quantize(Decimal('0.000001')), Decimal(str(lng)).quantize(Decimal('0.000001'))
+        except (InvalidOperation, ValueError):
+            return None, 'invalid_request'
+        if not (Decimal(-90) <= lat <= 90 and Decimal(-180) <= lng <= 180):
+            return None, 'invalid_request'
+        out['lat'], out['lng'] = lat, lng
+    floor = data.get('floor')
+    if floor not in (None, ''):
+        if not str(floor).lstrip('-').isdigit() or not -5 <= int(floor) <= 100:
+            return None, 'invalid_request'
+        out['floor'] = int(floor)
+    day = data.get('delivery_date')
+    if day:
+        try:
+            day = date.fromisoformat(str(day)[:10])
+        except ValueError:
+            return None, 'invalid_request'
+        today = timezone.localdate()
+        if not today <= day <= today + timedelta(days=60):
+            return None, 'invalid_delivery_date'
+        out['delivery_date'] = day
+    return out, None
+
+
+def delivery_payload(o):
+    return {'address': o.address, 'landmark': o.landmark, 'lat': str(o.lat) if o.lat is not None else None,
+            'lng': str(o.lng) if o.lng is not None else None, 'floor': o.floor, 'unloading': o.unloading,
+            'delivery_date': o.delivery_date, 'delivery_slot': o.delivery_slot, 'contact_phone': o.contact_phone,
+            'comment': o.comment}
+
+
 def order_payload(o, items=None):
-    items = o.items.all() if items is None else items
+    items = list(o.items.all() if items is None else items)
+    parts = {}
+    for i in items:
+        parts.setdefault(i.seller_id, []).append(i)
     return {'id': o.id, 'status': o.status, 'city': o.city, 'payment_mode': o.payment_mode,
             'goods_total': str(o.goods_total), 'delivery_total': str(o.delivery_total), 'total': str(o.total),
             'prepayment': str(o.prepayment), 'amount_due_online': str(o.amount_due_online),
-            'amount_paid': str(o.amount_paid), 'created_at': o.created_at,
+            'amount_paid': str(o.amount_paid), 'created_at': o.created_at, 'delivery': delivery_payload(o),
+            'bmg_delivery_total': str(o.bmg_delivery_total),
+            'stage': lifecycle.stage(items) if o.status in ('paid', 'completed') else o.status,
+            'refunded': str(sum((r.amount for r in o.refunds.all()), Decimal('0'))),
+            'parts': [{'seller_id': sid, 'seller': p[0].seller.company_name, 'stage': lifecycle.stage(p),
+                       'delivery_by': p[0].delivery_by,
+                       'accept_by': p[0].accept_by, 'reject_reason': p[0].reject_reason} for sid, p in parts.items()],
             'items': [{'id': i.id, 'name': i.product_name, 'qty': str(i.qty), 'unit_price': str(i.unit_price),
-                       'seller_id': i.seller_id, 'fulfilled': i.fulfilled, 'received': i.credited} for i in items]}
+                       'seller_id': i.seller_id, 'fulfilled': i.fulfilled, 'received': i.credited,
+                       'seller_status': i.seller_status} for i in items]}
 
 
 class Cart(APIView):
@@ -60,16 +120,20 @@ class Orders(APIView):
     permission_classes = [IsClient]
 
     def get(self, request):
-        return Response([order_payload(o) for o in request.user.orders.prefetch_related('items').order_by('-id')[:50]])
+        return Response([order_payload(o) for o in request.user.orders.prefetch_related('items__seller', 'refunds')
+                         .order_by('-id')[:50]])
 
     def post(self, request):
         city = str(request.data.get('city', '')).strip()[:80]
         if not city:
             return Response({'error': 'invalid_request'}, status=400)
+        delivery, err = clean_delivery(request.data)
+        if err:
+            return Response({'error': err}, status=400)
         try:
             o = svc.create_order(request.user, city, request.data.get('payment_mode', 'full'),
                                  buyer={'type': request.data.get('buyer_type'), 'inn': request.data.get('buyer_inn'),
-                                        'name': request.data.get('buyer_name')})
+                                        'name': request.data.get('buyer_name')}, address=delivery)
         except svc.OrderError as e:
             return Response({'error': e.code}, status=400)
         return Response(order_payload(o), status=201)
@@ -125,12 +189,15 @@ class SellerOrders(APIView):
 
     def get(self, request):
         seller = request.user.seller
-        order_ids = OrderItem.objects.filter(seller=seller, order__status__in=['paid', 'completed']) \
-            .values_list('order_id', flat=True).distinct()
+        order_ids = OrderItem.objects.filter(seller=seller, order__status__in=['paid', 'completed', 'cancelled'],
+                                             order__paid_at__isnull=False).values_list('order_id', flat=True).distinct()
         out = []
-        for o in Order.objects.filter(id__in=order_ids).order_by('-id')[:100]:
+        for o in Order.objects.filter(id__in=order_ids).prefetch_related('items').order_by('-id')[:100]:
             items = [i for i in o.items.all() if i.seller_id == seller.id]   # only this seller's lines
             out.append({'id': o.id, 'status': o.status, 'city': o.city, 'payment_mode': o.payment_mode,
+                        'stage': lifecycle.stage(items), 'accept_by': items[0].accept_by,
+                        'delivery_by': items[0].delivery_by,
+                        'reject_reason': items[0].reject_reason, 'delivery': delivery_payload(o),
                         'items': [{'id': i.id, 'name': i.product_name, 'qty': str(i.qty),
                                    'unit_price': str(i.unit_price), 'fulfilled': i.fulfilled} for i in items]})
         return Response(out)
@@ -143,7 +210,29 @@ class SellerFulfill(APIView):
         if not OrderItem.objects.filter(order_id=pk, seller=request.user.seller).exists():
             return Response(status=404)
         try:
-            svc.fulfill(pk, request.user.seller)
+            lifecycle.deliver(pk, request.user.seller)
+        except svc.OrderError as e:
+            return Response({'error': e.code}, status=400)
+        return Response({'ok': True})
+
+
+class SellerOrderAction(APIView):
+    """accept / ship / reject (with reason) the seller's own part of a paid order."""
+    permission_classes = [IsApprovedSeller]
+
+    def post(self, request, pk, action):
+        seller = request.user.seller
+        if not OrderItem.objects.filter(order_id=pk, seller=seller).exists():
+            return Response(status=404)
+        try:
+            if action == 'accept':
+                lifecycle.accept(pk, seller)
+            elif action == 'ship':
+                lifecycle.ship(pk, seller)
+            elif action == 'reject':
+                lifecycle.reject(pk, seller, str(request.data.get('reason') or ''))
+            else:
+                return Response(status=404)
         except svc.OrderError as e:
             return Response({'error': e.code}, status=400)
         return Response({'ok': True})

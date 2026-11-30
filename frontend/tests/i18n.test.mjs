@@ -5,6 +5,11 @@ import path from 'node:path';
 
 const load = (l) => JSON.parse(fs.readFileSync(`src/i18n/${l}.json`, 'utf8'));
 const dicts = { ru: load('ru'), uz: load('uz'), en: load('en') };
+const { toOzDict } = await import('../src/lib/uzcyr.mjs');
+
+test('oz.json (Uzbek Cyrillic) is generated from uz.json and up to date', () => {
+  assert.deepEqual(load('oz'), toOzDict(dicts.uz), 'run: node scripts/gen-oz.mjs');
+});
 
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -48,7 +53,9 @@ test('every dynamic t(`prefix.${x}`) has entries for known values', () => {
     'seller.tab.': ['import', 'offers', 'delivery', 'files', 'orders', 'invoices', 'analytics', 'profile'],
     'setting.': ['prepayment_percent', 'prepayment_min_order_sum', 'prepayment_cash_percent', 'cash_commission_percent', 'seller_identity_check', 'default_commission_percent', 'large_object_area', 'bypass_check_days', 'support_phone', 'support_telegram', 'support_email'],
     'status.': ['pending_payment', 'paid', 'completed', 'cancelled'], 'type.': ['apartment', 'house', 'complex'],
-    'zone.': ['walls', 'floor', 'ceiling', 'roof'],
+    'zone.': ['walls', 'floor', 'ceiling', 'roof', 'structure'],
+    'room.': ['living', 'bedroom', 'kids', 'office', 'kitchen', 'bathroom', 'toilet', 'hall', 'dressing', 'utility', 'storage', 'garage'],
+    'calc.basis.': ['envelope', 'partitions', 'finish', 'paint', 'wall_tile', 'floor', 'ceiling', 'roof', 'strip_m', 'slab', 'raft', 'frame', 'basement_wall', 'basement_floor', 'waterproof'],
     'admin.group.': ['main', 'people', 'money', 'accounting', 'support', 'system'],
     'admin.desc.': ['home', 'sellers', 'applications', 'commission', 'quality', 'flags', 'orders', 'payouts', 'analytics', 'reports', 'model', 'accounting', 'complaints', 'reviews', 'content', 'settings', 'roles', 'audit', 'crm', 'imports'],
     'admin.perm.': ['sellers', 'roles', 'support', 'audit', 'settings', 'orders', 'refunds', 'finance', 'accounting', 'documents', 'catalog'],

@@ -11,7 +11,7 @@ from apps.catalog.models import Category, Product
 
 from .models import LegalDocument
 
-LANGS = ('uz', 'ru', 'en')
+from .lang import HREFLANG, LANGS, field, show  # noqa: E402
 
 
 class LegalView(APIView):
@@ -26,7 +26,8 @@ class LegalView(APIView):
         lang = request.query_params.get('lang')
         lang = lang if lang in LANGS else 'ru'
         return Response({'slug': d.slug, 'version': d.version, 'effective_from': d.effective_from,
-                         'title': getattr(d, f'title_{lang}'), 'body': getattr(d, f'body_{lang}')})
+                         'title': show(getattr(d, f'title_{field(lang)}'), lang),
+                         'body': show(getattr(d, f'body_{field(lang)}'), lang)})
 
 
 class PublicConfig(APIView):
@@ -36,7 +37,9 @@ class PublicConfig(APIView):
 
     def get(self, request):
         from .models import Setting
-        return Response({k: Setting.get(f'support_{k}') for k in ('phone', 'telegram', 'email')})
+        out = {k: Setting.get(f'support_{k}') for k in ('phone', 'telegram', 'email')}
+        out['features'] = {k[8:]: bool(Setting.get(k)) for k in Setting.DEFAULTS if k.startswith('feature_')}
+        return Response(out)
 
 
 def esc(s):
@@ -58,7 +61,7 @@ def sitemap(request):
         for l in LANGS:
             out.append(f'<url><loc>{esc(f"{base}/{l}{p}")}</loc>')
             for l2 in LANGS:
-                out.append(f'<xhtml:link rel="alternate" hreflang="{l2}" href="{esc(f"{base}/{l2}{p}")}"/>')
+                out.append(f'<xhtml:link rel="alternate" hreflang="{HREFLANG[l2]}" href="{esc(f"{base}/{l2}{p}")}"/>')
             out.append('</url>')
     out.append('</urlset>')
     return HttpResponse('\n'.join(out), content_type='application/xml')

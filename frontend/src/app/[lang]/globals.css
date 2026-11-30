@@ -287,3 +287,81 @@ h2.sub { font-size: 1.08rem; margin: 0 0 .4rem; font-weight: 700; letter-spacing
 }
 .mono-logo { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-2); background: var(--accent-soft); color: var(--accent-2); font: 800 1.2rem var(--font-head); }
 .rules { padding-left: 1.1em; display: grid; gap: 6px; }
+
+/* ───────── calculator: how each line is computed; responsive for laptop / tablet / phone ───────── */
+.formula { margin-top: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.calc-table td .tag { margin-top: 6px; }
+.bases dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 18px; margin: 0; }
+.bases dt { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.bases dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+#estimate { scroll-margin-top: 84px; }
+@media (min-width: 721px) and (max-width: 1024px) {
+  .calc2 { gap: 18px; }
+  .calc-table th, .calc-table td { padding: 10px 8px; }
+}
+@media (max-width: 720px) {
+  .calc2 { gap: 16px; }
+  .calc-table thead { display: none; }
+  .calc-table, .calc-table tbody, .calc-table tr, .calc-table td { display: block; width: 100%; }
+  .calc-table tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .calc-table tr:last-child { border-bottom: 0; }
+  .calc-table td { padding: 3px 0; border: 0; }
+  .calc-table td + td::before { content: attr(data-label); display: block; font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+  .bases dl { grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .mat { flex-direction: column; gap: 4px; }
+  .actions { flex-wrap: wrap; }
+  .actions .btn { flex: 1 1 auto; }
+  .estimate .brk small { display: block; }
+}
+.estimate .export { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.estimate .export p { margin: 2px 0 8px; }
+.estimate .export .actions { margin-top: 0; display: flex; gap: 8px; }
+.estimate .export .actions .btn { flex: 1 1 0; }
+
+/* ───────── room program editor (house / flat) and JK apartment mix: table on laptop, cards on phone ───────── */
+.room-add { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.room-add .chip { min-height: 36px; padding: 6px 11px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 600 .8rem var(--font); border-radius: var(--r-full, 999px); cursor: pointer; }
+.room-add .chip:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.room-list { display: grid; gap: 6px; }
+.room-row { display: grid; grid-template-columns: minmax(130px, 1.6fr) minmax(90px, 1fr) 86px 86px 78px 40px; gap: 8px; align-items: center; }
+.room-row.one { grid-template-columns: minmax(130px, 1.6fr) 86px 86px 78px 40px; }
+.room-row.apt { grid-template-columns: minmax(130px, 1.4fr) 100px 120px 70px 40px; }
+.room-row.head { font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.room-row.head span:empty { display: block; }
+.room-row select, .room-row input { min-height: 40px; padding: 6px 10px; }
+.room-row .dim small { display: none; }
+.room-row .num { text-align: right; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.room-row .x { min-height: 40px; padding: 0; font-size: 1.2rem; }
+.rooms-sum { margin: 10px 0 0; }
+.jk-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px 16px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.jk-sum dt { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.jk-sum dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* export: right under the total, and again above the material tables */
+.export-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.export-btns .btn { flex: 1 1 0; min-width: 120px; gap: 6px; }
+.estimate .export { margin: 12px 0 6px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-3, 10px); background: var(--surface-2, var(--surface)); border-top: 1px solid var(--line); }
+.estimate .export .actions { display: none; }
+.export-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding: 12px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius, 12px); background: var(--surface); position: sticky; top: 72px; z-index: 5; }
+.export-bar .export-btns { flex: 0 1 340px; }
+@media (min-width: 721px) and (max-width: 1024px) {
+  .room-row { grid-template-columns: minmax(120px, 1.5fr) minmax(80px, 1fr) 76px 76px 70px 40px; }
+  .room-row.one { grid-template-columns: minmax(120px, 1.5fr) 80px 80px 72px 40px; }
+}
+@media (max-width: 720px) {
+  .room-row.head { display: none; }
+  .room-row, .room-row.one, .room-row.apt { grid-template-columns: 1fr 1fr auto; gap: 8px 10px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-3, 10px); background: var(--surface); }
+  .room-row > select:first-child { grid-column: 1 / 3; grid-row: 1; }
+  .room-row > .x { grid-column: 3; grid-row: 1; width: 44px; }
+  .room-row > select + select { grid-column: 1 / -1; }
+  .room-row .dim small { display: block; font-size: .68rem; color: var(--muted); margin-bottom: 2px; }
+  .room-row .num { text-align: right; align-self: end; padding-bottom: 10px; min-width: 64px; }
+  .export-bar { position: static; }
+  .export-bar .export-btns { flex: 1 1 100%; }
+}
+/* basement switch and basement rooms (floor 0) */
+.basement-row { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin: 4px 0 10px; }
+.basement-row .dim { display: grid; gap: 2px; max-width: 160px; }
+.basement-row .dim small { font-size: .7rem; color: var(--muted); }
+.basement-row input[type='number'] { min-height: 40px; padding: 6px 10px; }
+.room-row.under { background: color-mix(in srgb, var(--muted) 8%, transparent); border-radius: 8px; }

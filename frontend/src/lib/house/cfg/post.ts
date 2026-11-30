@@ -13,7 +13,7 @@ import type { Settings } from './quality';
 export class Post {
   composer: EffectComposer;
   private ao: GTAOPass; private bloom: UnrealBloomPass; private smaa: SMAAPass; private vignette: ShaderPass;
-  private bloomOk = true;
+  private bloomOk = true; private aoSamples = 16; private night = 0; private interior = false;
   enabled = true;
 
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera) {
@@ -37,11 +37,18 @@ export class Post {
 
   apply(s: Settings) {
     this.enabled = s.post; this.bloomOk = s.bloom;
-    this.ao.enabled = s.ao; this.bloom.enabled = s.bloom; this.smaa.enabled = s.smaa;
+    this.ao.enabled = s.ao; this.smaa.enabled = s.smaa;
+    if (s.ao && s.aoSamples !== this.aoSamples) {   // fewer AO / denoise taps on weaker tiers (recompiles only on a tier change)
+      this.aoSamples = s.aoSamples;
+      this.ao.updateGtaoMaterial({ samples: s.aoSamples });
+      this.ao.updatePdMaterial({ samples: Math.max(4, s.aoSamples / 2) });
+    }
+    this.setNight(this.night, this.interior);   // bloom stays a night-only effect after a tier change
   }
 
   /** Bloom is a night effect: by day the HDR sky and sunlit white walls would veil the frame. */
   setNight(night: number, interior: boolean) {
+    this.night = night; this.interior = interior;
     this.bloom.enabled = this.bloomOk && night > 0.05;
     this.bloom.strength = night * 0.5;
     this.bloom.threshold = interior ? 3.5 : 1.6;

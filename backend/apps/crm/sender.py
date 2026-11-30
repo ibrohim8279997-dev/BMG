@@ -120,7 +120,8 @@ def claim(event, now):
 
 def process_due(limit=100):
     """Send every due event once. Returns the number of attempts made."""
-    if not configured():
+    from apps.core.models import Setting
+    if not configured() or not Setting.get('feature_crm'):    # frozen: events wait in the outbox
         return 0
     now = timezone.now()
     due = CrmEvent.objects.filter(status=CrmEvent.Status.PENDING, next_attempt_at__lte=now) \
