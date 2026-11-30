@@ -13,3 +13,6 @@ backend/db.sqlite3
 backend/.env
 frontend/.env
 .next-test/
+.last-deploy
+.next.bak/
+.render-cache/

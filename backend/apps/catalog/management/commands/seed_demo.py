@@ -17,6 +17,11 @@ CATS = [
     ('brick', 'G‘isht', 'Кирпич', 'Brick'), ('paint', 'Bo‘yoq', 'Краска', 'Paint'),
     ('plaster', 'Suvoq', 'Штукатурка', 'Plaster'), ('tile', 'Plitka', 'Плитка', 'Tile'),
     ('roofing', 'Tom yopish', 'Кровля', 'Roofing'), ('drywall', 'Gipsokarton', 'Гипсокартон', 'Drywall'),
+    ('concrete', 'Beton', 'Бетон', 'Concrete'), ('rebar', 'Armatura', 'Арматура', 'Rebar'),
+    ('waterproofing', 'Gidroizolyatsiya', 'Гидроизоляция', 'Waterproofing'),
+    ('sand', 'Qum', 'Песок', 'Sand'), ('gravel', 'Shag‘al', 'Щебень', 'Gravel'),
+    ('insulation', 'Issiqlik izolyatsiyasi', 'Утеплитель', 'Insulation'),
+    ('window', 'Derazalar', 'Окна', 'Windows'), ('door', 'Eshiklar', 'Двери', 'Doors'),
 ]
 
 # DRAFT texts: structure only. A lawyer must review and replace them before launch.
@@ -47,7 +52,9 @@ class Command(BaseCommand):
         for slug, name, unit, price in [('cement', 'Cement M400 50kg', 'bag', 62000), ('gasblock', 'Gas block 600x200x300', 'pcs', 38000),
                                         ('brick', 'Red brick M100', 'pcs', 1200), ('paint', 'Facade paint 10L', 'pcs', 420000),
                                         ('plaster', 'Gypsum plaster 30kg', 'bag', 78000), ('tile', 'Floor tile 40x40', 'm2', 95000),
-                                        ('roofing', 'Metal roof tile', 'm2', 85000), ('drywall', 'Drywall 12.5mm', 'pcs', 55000)]:
+                                        ('roofing', 'Metal roof tile', 'm2', 85000), ('drywall', 'Drywall 12.5mm', 'pcs', 55000),
+                                        ('concrete', 'Concrete M300 (B22.5)', 'm3', 820000), ('rebar', 'Rebar A500C 12mm', 't', 9800000),
+                                        ('waterproofing', 'Bitumen membrane roll 10 m2', 'pcs', 360000)]:
             p, _ = Product.objects.get_or_create(category=cats[slug], name_key=name_key(name), defaults=dict(name=name, unit=unit))
             Offer.objects.update_or_create(product=p, seller=s, defaults=dict(price=Decimal(price), stock=Decimal('100000')))
         demo = {('house', 'walls'): [('gasblock', '0.04', 'pcs')], ('house', 'floor'): [('tile', '1.05', 'm2'), ('cement', '0.15', 'bag')],

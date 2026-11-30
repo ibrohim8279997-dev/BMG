@@ -1,9 +1,16 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { ErrorText } from '@/components/Bits';
-import { Accounting, Analytics, Content, Flags, Model, Quality, Reports, ReviewsMod } from '@/components/AdminReports';
-import { useT } from '@/components/Providers';
-import { api } from '@/lib/api';
+import { Accounting, VatMeter } from '@/components/AdminAccounting';
+import { Crm } from '@/components/AdminCrm';
+import { PriceIndexAdmin, ProrabPayoutsAdmin, ProrabsAdmin } from '@/components/AdminGrowth';
+import { Analytics, Content, Flags, Model, Quality, Reports, ReviewsMod } from '@/components/AdminReports';
+import Icon from '@/components/Icon';
+import ImportWizard from '@/components/ImportWizard';
+import { useLang, useT } from '@/components/Providers';
+import { api, money } from '@/lib/api';
+import { useFeatures } from '@/lib/features';
+import './admin.css';
 
 export default function AdminPage() {
   const t = useT();
@@ -41,36 +48,139 @@ function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
-const ALL_TABS = [['sellers', 'sellers'], ['applications', 'sellers'], ['commission', 'sellers'], ['settings', 'settings'], ['complaints', 'support'],
-  ['audit', 'audit'], ['orders', 'orders'], ['payouts', 'finance'], ['roles', 'roles'],
-  ['analytics', 'finance'], ['reports', 'finance'], ['quality', 'sellers'], ['flags', 'sellers'], ['reviews', 'support'], ['content', 'catalog'], ['accounting', 'finance'], ['model', 'finance']];
+type Nav = [tab: string, perm: string, icon: string];
+const GROUPS: [string, Nav[]][] = [
+  ['main', [['home', '', 'grid']]],
+  ['people', [['sellers', 'sellers', 'users'], ['imports', 'catalog', 'box'], ['duplicates', 'catalog', 'box'], ['masters', 'sellers', 'users'], ['prorabs', 'sellers', 'users'], ['price_index', 'catalog', 'chart'], ['applications', 'sellers', 'file'], ['commission', 'sellers', 'chart'], ['quality', 'sellers', 'star'], ['flags', 'sellers', 'warn']]],
+  ['money', [['orders', 'orders', 'box'], ['payouts', 'finance', 'card'], ['prorab_payouts', 'finance', 'card'], ['analytics', 'finance', 'chart'], ['funnel', 'finance', 'chart'], ['reports', 'finance', 'file'], ['model', 'finance', 'calc']]],
+  ['accounting', [['accounting', 'accounting', 'book']]],
+  ['support', [['complaints', 'support', 'chat'], ['reviews', 'support', 'star'], ['content', 'catalog', 'file']]],
+  ['system', [['settings', 'settings', 'gear'], ['crm', 'settings', 'arrow'], ['roles', 'roles', 'shield'], ['audit', 'audit', 'shield']]],
+];
 
-function Panel({ me, onLogout, t }: { me: any; onLogout: () => void; t: (k: string) => string }) {
-  const can = (p: string) => me.permissions.includes('*') || me.permissions.includes(p);
-  const tabs = ALL_TABS.filter(([, p]) => can(p)).map(([n]) => n);
-  const [tab, setTab] = useState(tabs[0] || '');
+function badges(ov: any): Record<string, number> {
+  if (!ov) return {};
+  const a = ov.accounting || {};
+  return {
+    applications: ov.applications_new || 0, sellers: (ov.sellers_pending || 0) + (ov.contracts_unconfirmed || 0),
+    complaints: ov.complaints_new || 0, payouts: ov.payouts_requested || 0,
+    accounting: (a.to_confirm || 0) + (a.to_pay_out || 0) + (a.discrepancies || 0),
+  };
+}
+
+function Panel({ me, onLogout, t }: { me: any; onLogout: () => void; t: (k: string, v?: any) => string }) {
+  const features = useFeatures();
+  const frozen: Record<string, boolean> = { model: !features.finance_model, crm: !features.crm, prorab_payouts: !features.prorab };
+  const can = (p: string, tab?: string) => !(tab && frozen[tab]) && (!p || me.permissions.includes('*') || me.permissions.includes(p));
+  const groups = GROUPS.map(([g, items]) => [g, items.filter(([tab, p]) => can(p, tab))] as [string, Nav[]]).filter(([, i]) => i.length);
+  const tabs = groups.flatMap(([, i]) => i.map(([x]) => x));
+  const [tab, setTabState] = useState('home');
+  const [ov, setOv] = useState<any>(null);
+  const loadOv = useCallback(() => api('/admin-api/overview').then(setOv).catch(() => setOv(null)), []);
+  useEffect(() => {
+    const fromHash = () => { const h = window.location.hash.slice(1); setTabState(tabs.includes(h) ? h : 'home'); };
+    fromHash();
+    loadOv();
+    window.addEventListener('hashchange', fromHash);
+    return () => window.removeEventListener('hashchange', fromHash);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const setTab = (x: string) => {
+    if (window.location.hash !== `#${x}`) window.history.pushState(null, '', `#${x}`);
+    setTabState(x); if (x === 'home') loadOv(); window.scrollTo({ top: 0 });
+  };
+  const b = badges(ov);
+  return (
+    <div className="adm">
+      <aside className="adm-side" aria-label={t('admin.title')}>
+        <div className="adm-brand"><span className="adm-avatar" aria-hidden>{String(me.username || '?').slice(0, 1)}</span>
+          <div><b>{me.username}</b><small>{me.superuser ? t('admin.superadmin') : t('admin.staff')}</small></div></div>
+        {groups.map(([g, items]) => (
+          <nav className="adm-group" key={g} aria-label={t(`admin.group.${g}`)}>
+            {g !== 'main' && <h4>{t(`admin.group.${g}`)}</h4>}
+            {items.map(([x, , icon]) => (
+              <button key={x} className={`adm-link ${tab === x ? 'on' : ''}`} aria-current={tab === x ? 'page' : undefined} onClick={() => setTab(x)}>
+                <Icon name={icon} /><span className="lbl">{t(`admin.tab.${x}`)}</span>{b[x] ? <span className="adm-badge">{b[x]}</span> : null}
+              </button>))}
+          </nav>))}
+        <button className="btn ghost small" onClick={onLogout}><Icon name="logout" />{t('nav.logout')}</button>
+      </aside>
+      <section className="adm-main">
+        <div className="adm-mobile-nav">
+          <select aria-label={t('admin.title')} value={tab} onChange={(e) => setTab(e.target.value)}>
+            {groups.map(([g, items]) => <optgroup key={g} label={t(`admin.group.${g}`)}>{items.map(([x]) => <option key={x} value={x}>{t(`admin.tab.${x}`)}{b[x] ? ` (${b[x]})` : ''}</option>)}</optgroup>)}
+          </select>
+        </div>
+        <header className="adm-head"><div><h1>{t(`admin.tab.${tab}`)}</h1><p>{t(`admin.desc.${tab}`)}</p></div>
+          <button className="btn ghost small adm-mobile-nav" onClick={onLogout}>{t('nav.logout')}</button></header>
+        {tab === 'home' && <Home t={t} ov={ov} can={can} go={setTab} />}
+        {tab === 'sellers' && <Sellers t={t} />}
+        {tab === 'applications' && <Applications t={t} />}
+        {tab === 'commission' && <Levels t={t} />}
+        {tab === 'settings' && <SettingsTab t={t} />}
+        {tab === 'complaints' && <Complaints t={t} />}
+        {tab === 'audit' && <Audit t={t} />}
+        {tab === 'orders' && <Orders t={t} />}
+        {tab === 'duplicates' && <Duplicates t={t} />}
+        {tab === 'funnel' && <Funnel t={t} />}
+        {tab === 'masters' && <MastersAdmin t={t} />}
+        {tab === 'prorabs' && <ProrabsAdmin t={t} />}
+        {tab === 'prorab_payouts' && <ProrabPayoutsAdmin t={t} />}
+        {tab === 'price_index' && <PriceIndexAdmin t={t} />}
+        {tab === 'payouts' && <Payouts t={t} />}
+        {tab === 'roles' && <Roles t={t} superuser={me.superuser} />}
+        {tab === 'analytics' && <Analytics t={t} />}
+        {tab === 'reports' && <Reports t={t} />}
+        {tab === 'quality' && <Quality t={t} />}
+        {tab === 'flags' && <Flags t={t} />}
+        {tab === 'reviews' && <ReviewsMod t={t} />}
+        {tab === 'content' && <Content t={t} />}
+        {tab === 'accounting' && <Accounting t={t} />}
+        {tab === 'model' && <Model t={t} />}
+        {tab === 'crm' && <Crm t={t} />}
+        {tab === 'imports' && <SellerImport />}
+      </section>
+    </div>
+  );
+}
+
+/** "Import a seller's database": AI determines the seller and the columns, asks about the rest, finds photos. */
+function SellerImport() {
+  const [sellers, setSellers] = useState<any[] | null>(null);
+  useEffect(() => { api('/admin-api/imports').then((d) => setSellers(d.sellers)).catch(() => setSellers([])); }, []);
+  if (!sellers) return <p className="muted">…</p>;
+  return <ImportWizard base="/admin-api/imports" sellers={sellers} />;
+}
+
+/** Start page: one look shows what needs a human and where to click. */
+function Home({ t, ov, can, go }: { t: any; ov: any; can: (p: string) => boolean; go: (x: string) => void }) {
+  const lang = useLang();
+  if (!ov) return <p className="muted">…</p>;
+  const a = ov.accounting || {};
+  const todo: [string, number | undefined, string][] = [
+    ['applications_new', ov.applications_new, 'applications'], ['sellers_pending', ov.sellers_pending, 'sellers'],
+    ['contracts_unconfirmed', ov.contracts_unconfirmed, 'accounting'], ['complaints_new', ov.complaints_new, 'complaints'],
+    ['payouts_requested', ov.payouts_requested, 'payouts'], ['to_confirm', a.to_confirm, 'accounting'],
+    ['to_pay_out', a.to_pay_out, 'accounting'], ['discrepancies', a.discrepancies, 'accounting'],
+    ['seller_invoices_unconfirmed', a.seller_invoices_unconfirmed, 'accounting'],
+  ];
+  const shown = todo.filter(([, n]) => n !== undefined).sort((x, y) => Number((y[1] || 0) > 0) - Number((x[1] || 0) > 0));
+  const hot = shown.filter(([, n]) => (n || 0) > 0);
+  const th = ov.vat_threshold;
   return (
     <>
-      <div className="row" style={{ alignItems: 'center' }}><h1>{t('admin.title')}</h1>
-        <div style={{ flex: '0 0 auto' }}><button className="btn ghost" onClick={onLogout}>{t('nav.logout')}</button></div></div>
-      <div className="tabs">{tabs.map((x) => <button key={x} className={`btn ${tab === x ? 'on' : ''}`} onClick={() => setTab(x)}>{t(`admin.tab.${x}`)}</button>)}</div>
-      {tab === 'sellers' && <Sellers t={t} />}
-      {tab === 'applications' && <Applications t={t} />}
-      {tab === 'commission' && <Levels t={t} />}
-      {tab === 'settings' && <SettingsTab t={t} />}
-      {tab === 'complaints' && <Complaints t={t} />}
-      {tab === 'audit' && <Audit t={t} />}
-      {tab === 'orders' && <Orders t={t} />}
-      {tab === 'payouts' && <Payouts t={t} />}
-      {tab === 'roles' && <Roles t={t} />}
-      {tab === 'analytics' && <Analytics t={t} />}
-      {tab === 'reports' && <Reports t={t} />}
-      {tab === 'quality' && <Quality t={t} />}
-      {tab === 'flags' && <Flags t={t} />}
-      {tab === 'reviews' && <ReviewsMod t={t} />}
-      {tab === 'content' && <Content t={t} />}
-      {tab === 'accounting' && <Accounting t={t} />}
-      {tab === 'model' && <Model t={t} />}
+      <h3>{t('admin.home.todo')}</h3>
+      {hot.length === 0 && <p className="adm-allclear"><Icon name="check" />{t('admin.home.all_clear')}</p>}
+      <div className="adm-todo">{shown.map(([k, n, target]) => (
+        <button key={k} className={(n || 0) > 0 ? 'hot' : ''} onClick={() => go(target)}><b>{n}</b><span>{t(`admin.home.${k}`)}</span>
+          <small>{t(`admin.tab.${target}`)} →</small></button>))}</div>
+      {can('orders') && ov.orders_30d !== undefined && (
+        <div className="kpis">
+          <div className="card kpi"><small>{t('admin.home.orders_30d')}</small><b>{ov.orders_30d}</b></div>
+          <div className="card kpi"><small>{t('admin.home.gmv_30d')}</small><b>{money(ov.gmv_30d, lang)}</b></div>
+          <div className="card kpi"><small>{t('admin.home.orders_paid')}</small><b>{ov.orders_paid}</b></div>
+        </div>)}
+      {th && <VatMeter t={t} th={th} />}
     </>
   );
 }
@@ -93,7 +203,7 @@ function Sellers({ t }: any) {
       <table><thead><tr><th>#</th><th>{t('login.company')}</th><th>{t('admin.status')}</th><th>{t('seller.commission')} %</th><th>{t('admin.docs')}</th><th /></tr></thead>
         <tbody>{rows?.map((s: any) => (
           <tr key={s.id}><td>{s.id}</td><td>{s.company_name}</td>
-            <td><span className={`tag ${s.status === 'approved' ? 'ok' : s.status === 'blocked' ? 'bad' : ''}`}>{s.status}</span></td>
+            <td><span className={`tag ${s.status === 'approved' ? 'ok' : s.status === 'blocked' ? 'bad' : ''}`}>{t(`admin.seller_status.${s.status}`)}</span></td>
             <td><input style={{ width: 80 }} defaultValue={s.commission_override ?? ''} placeholder={s.commission_percent}
               onBlur={(e) => patch(s.id, { commission_override: e.target.value })} aria-label="commission" /></td>
             <td>{s.documents}</td>
@@ -130,12 +240,12 @@ function SettingsTab({ t }: any) {
   }
   return (
     <div className="card"><ErrorText code={err} />
-      {Object.entries(vals).map(([k, v]) => (
+      <div className="adm-form">{Object.entries(vals).map(([k, v]) => (
         <div className="field" key={k}>
           {typeof v === 'boolean'
             ? <label className="check"><input type="checkbox" checked={v as boolean} onChange={(e) => setVals({ ...vals, [k]: e.target.checked })} /><span>{t(`setting.${k}`)}</span></label>
             : <><label htmlFor={k}>{t(`setting.${k}`)}</label><input id={k} type={typeof rows?.[k] === 'string' ? 'text' : 'number'} maxLength={100} value={v as any} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} /></>}
-        </div>))}
+        </div>))}</div>
       <button className="btn" onClick={save}>{t('save')}</button></div>
   );
 }
@@ -159,10 +269,10 @@ function Applications({ t }: any) {
 function Complaints({ t }: any) {
   const { rows, load } = useList('/admin-api/complaints');
   return (
-    <div className="card table-wrap"><table><tbody>{rows?.map((c: any) => (
+    <div className="card table-wrap">{rows && rows.length === 0 && <p className="adm-empty">{t('admin.empty')}</p>}<table><tbody>{rows?.map((c: any) => (
       <tr key={c.id}><td>#{c.id}</td><td style={{ maxWidth: 380, whiteSpace: 'pre-wrap' }}>{c.text}</td><td>{c.order_id && `${t('order.number')} #${c.order_id}`}</td>
         <td><select value={c.status} onChange={async (e) => { await api(`/admin-api/complaints/${c.id}`, { method: 'PATCH', body: { status: e.target.value } }); load(); }}>
-          {['new', 'in_progress', 'resolved'].map((s) => <option key={s} value={s}>{s}</option>)}</select></td></tr>))}</tbody></table></div>
+          {['new', 'in_progress', 'resolved'].map((s) => <option key={s} value={s}>{t(`admin.complaint_status.${s}`)}</option>)}</select></td></tr>))}</tbody></table></div>
   );
 }
 
@@ -181,12 +291,106 @@ function Orders({ t }: any) {
   async function refund(id: number, fault: string) {
     setErr(null); try { await api(`/admin-api/orders/${id}/refund`, { body: { fault } }); load(); } catch (e: any) { setErr(e.error); }
   }
+  async function courierDone(id: number, sellerId: number) {
+    setErr(null); try { await api(`/admin-api/orders/${id}/courier-delivered`, { body: { seller_id: sellerId } }); load(); } catch (e: any) { setErr(e.error); }
+  }
   return (
-    <div className="card table-wrap"><ErrorText code={err} /><table><thead><tr><th>#</th><th>{t('admin.status')}</th><th>{t('calc.total')}</th><th>{t('admin.paid')}</th><th>{t('admin.refund')}</th></tr></thead>
+    <div className="card table-wrap"><ErrorText code={err} /><table><thead><tr><th>#</th><th>{t('admin.status')}</th><th>{t('calc.total')}</th><th>{t('admin.paid')}</th><th>{t('addr.title')}</th><th>{t('admin.refund')}</th></tr></thead>
       <tbody>{rows?.map((o: any) => (
-        <tr key={o.id}><td>{o.id}</td><td>{o.status}</td><td>{o.total}</td><td>{o.amount_paid}</td>
+        <tr key={o.id}><td>{o.id}</td><td><span className={`tag ${o.status === 'completed' ? 'ok' : o.status === 'cancelled' ? 'bad' : ''}`}>{t(`status.${o.status}`)}</span></td><td className="n">{o.total}</td><td className="n">{o.amount_paid}</td>
+          <td className="small">{o.city}{o.address ? `, ${o.address}` : ''}{o.parts?.map((p: any) => (
+            <div key={p.seller_id}>{p.delivery_by === 'bmg' ? '🛵 ' : ''}{p.seller}: {t(`stage.${p.stage}`)}
+              {p.delivery_by === 'bmg' && o.status === 'paid' && ['accepted', 'shipping'].includes(p.stage) &&
+                <button className="btn ghost small" onClick={() => courierDone(o.id, p.seller_id)}>{t('admin.courier_done')}</button>}</div>))}</td>
           <td className="actions" style={{ margin: 0 }}>{o.amount_paid !== '0.00' && o.status !== 'cancelled' && ['client', 'seller', 'bmg'].map((f) =>
             <button key={f} className="btn ghost small" onClick={() => confirm(t('admin.refund_confirm')) && refund(o.id, f)}>{t(`fault.${f}`)}</button>)}</td></tr>))}</tbody></table></div>
+  );
+}
+
+const WORKS = ['masonry', 'plaster', 'screed', 'tile', 'paint', 'drywall', 'roofing', 'concrete', 'windows', 'doors'];
+const EMPTY_MASTER = { id: 0, name: '', phone: '', city: 'Tashkent', about: '', verified: false, active: true, prices: [] as any[] };
+
+function MastersAdmin({ t }: any) {
+  const { rows, err, load, setErr } = useList('/admin-api/masters');
+  const [m, setM] = useState<any>(null);
+  const price = (w: string) => m.prices.find((p: any) => p.work === w)?.price ?? '';
+  function setPrice(w: string, v: string) {
+    const rest = m.prices.filter((p: any) => p.work !== w);
+    setM({ ...m, prices: v ? [...rest, { work: w, price: v }] : rest });
+  }
+  async function save() {
+    setErr(null);
+    try {
+      await api(m.id ? `/admin-api/masters/${m.id}` : '/admin-api/masters', { method: m.id ? 'PUT' : 'POST', body: m });
+      setM(null); load();
+    } catch (e: any) { setErr(e.error); }
+  }
+  return (
+    <div className="card"><ErrorText code={err} />
+      <p className="muted small">{t('masters.admin_hint')}</p>
+      {!m && <button className="btn" onClick={() => setM({ ...EMPTY_MASTER })}>{t('masters.add')}</button>}
+      {m && <div className="adm-form">
+        {['name', 'phone', 'city', 'about'].map((k) => <div className="field" key={k}><label htmlFor={`m-${k}`}>{t(`masters.f.${k}`)}</label>
+          <input id={`m-${k}`} value={m[k]} onChange={(e) => setM({ ...m, [k]: e.target.value })} /></div>)}
+        <label className="check"><input type="checkbox" checked={m.verified} onChange={(e) => setM({ ...m, verified: e.target.checked })} />{t('masters.verified')}</label>
+        <label className="check"><input type="checkbox" checked={m.active} onChange={(e) => setM({ ...m, active: e.target.checked })} />{t('masters.active')}</label>
+        {WORKS.map((w) => <div className="field" key={w}><label htmlFor={`p-${w}`}>{t(`work.${w}`)}, UZS</label>
+          <input id={`p-${w}`} type="number" min={0} value={price(w)} onChange={(e) => setPrice(w, e.target.value)} /></div>)}
+        <div className="actions"><button className="btn" onClick={save}>{t('save')}</button><button className="btn ghost" onClick={() => setM(null)}>✕</button></div>
+      </div>}
+      <div className="table-wrap"><table><tbody>{rows?.map((x: any) => (
+        <tr key={x.id}><td><b>{x.name}</b><div className="muted small">{x.city} · {x.phone}</div></td>
+          <td>{x.verified && <span className="tag ok">{t('masters.verified')}</span>} {!x.active && <span className="tag bad">{t('masters.inactive')}</span>}</td>
+          <td className="small">{x.prices.map((p: any) => `${t(`work.${p.work}`)}: ${p.price}`).join(' · ')}</td>
+          <td><button className="btn ghost small" onClick={() => setM({ ...x, prices: x.prices.map((p: any) => ({ work: p.work, price: p.price })) })}>{t('masters.edit')}</button></td></tr>))}</tbody></table></div>
+    </div>
+  );
+}
+
+function Funnel({ t }: any) {
+  const [days, setDays] = useState(30);
+  const { rows } = useList(`/admin-api/analytics/funnel?days=${days}`);
+  const steps = rows?.steps || [];
+  const top = Math.max(1, ...steps.map((s: any) => s.actors));
+  return (
+    <div className="card">
+      <div className="actions">{[7, 30, 90].map((d) => <button key={d} className={`btn small ${days === d ? '' : 'ghost'}`} onClick={() => setDays(d)}>{t('funnel.days', { n: d })}</button>)}</div>
+      <p className="muted small">{t('funnel.hint')}</p>
+      <table><tbody>{steps.map((s: any) => (
+        <tr key={s.step}><td style={{ width: '30%' }}>{t(`funnel.step.${s.step}`)}</td>
+          <td><div style={{ background: 'var(--accent)', height: 14, borderRadius: 4, width: `${Math.round((100 * s.actors) / top)}%`, minWidth: 2 }} /></td>
+          <td className="n">{s.actors}</td>
+          <td className="n muted small">{s.from_prev != null ? `${s.from_prev}%` : '—'}</td></tr>))}</tbody></table>
+    </div>
+  );
+}
+
+function Duplicates({ t }: any) {
+  const { rows, err, load, setErr } = useList('/admin-api/catalog/duplicates');
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<any>(null);
+  async function scan() {
+    setErr(null); setBusy(true);
+    try { setFound(await api('/admin-api/catalog/duplicates/scan', { body: {} })); load(); } catch (e: any) { setErr(e.error); }
+    setBusy(false);
+  }
+  async function decide(id: number, action: string) {
+    setErr(null); try { await api(`/admin-api/catalog/duplicates/${id}`, { body: { action } }); load(); } catch (e: any) { setErr(e.error); }
+  }
+  const card = (p: any) => <div><b>{p.name}</b><div className="muted small">{p.category} · {t('dup.offers')}: {p.offers}{p.brand ? ` · ${p.brand}` : ''}</div></div>;
+  return (
+    <div className="card"><ErrorText code={err} />
+      <p className="muted small">{t('dup.hint')}</p>
+      <button className="btn" disabled={busy} onClick={scan}>{busy ? '…' : t('dup.scan')}</button>
+      {found && <span className="small"> {t('dup.found')}: {found.same_key + found.ai}</span>}
+      {rows && rows.length === 0 && <p className="adm-empty">{t('admin.empty')}</p>}
+      <div className="table-wrap"><table><tbody>{rows?.map((d: any) => (
+        <tr key={d.id}><td>{card(d.source)}</td><td>→</td><td>{card(d.target)}</td>
+          <td><span className="tag">{t(`dup.reason.${d.reason}`)}</span></td>
+          <td className="actions" style={{ margin: 0 }}>
+            <button className="btn small" onClick={() => confirm(t('dup.merge_confirm')) && decide(d.id, 'merge')}>{t('dup.merge')}</button>
+            <button className="btn ghost small" onClick={() => decide(d.id, 'reject')}>{t('dup.reject')}</button></td></tr>))}</tbody></table></div>
+    </div>
   );
 }
 
@@ -194,14 +398,14 @@ function Payouts({ t }: any) {
   const { rows, load } = useList('/admin-api/payouts');
   async function act(id: number, action: string) { await api(`/admin-api/payouts/${id}`, { body: { action } }); load(); }
   return (
-    <div className="card table-wrap"><table><tbody>{rows?.map((p: any) => (
-      <tr key={p.id}><td>#{p.id}</td><td>{t('admin.seller')} {p.seller_id}</td><td>{p.amount}</td><td>{p.status}</td>
+    <div className="card table-wrap">{rows && rows.length === 0 && <p className="adm-empty">{t('admin.empty')}</p>}<table><tbody>{rows?.map((p: any) => (
+      <tr key={p.id}><td>#{p.id}</td><td>{t('admin.seller')} #{p.seller_id}</td><td className="n">{p.amount}</td><td><span className={`tag ${p.status === 'paid' ? 'ok' : p.status === 'rejected' ? 'bad' : 'warn'}`}>{t(`admin.payout_status.${p.status}`)}</span></td>
         <td>{p.status === 'requested' && <><button className="btn small" onClick={() => act(p.id, 'pay')}>{t('admin.mark_paid')}</button>{' '}
           <button className="btn ghost small" onClick={() => act(p.id, 'reject')}>{t('admin.reject')}</button></>}</td></tr>))}</tbody></table></div>
   );
 }
 
-function Roles({ t }: any) {
+function Roles({ t, superuser }: any) {
   const { rows, err, load, setErr } = useList('/admin-api/roles');
   const [name, setName] = useState('');
   const [perms, setPerms] = useState<string[]>([]);
@@ -212,17 +416,18 @@ function Roles({ t }: any) {
   return (
     <div className="split">
       <div className="card"><h3>{t('admin.roles')}</h3><ErrorText code={err} />
-        {rows?.roles.map((r: any) => <p key={r.id}><b>{r.name}</b>: {r.permissions.join(', ') || '—'}</p>)}
+        {rows?.roles.map((r: any) => <p key={r.id}><b>{r.name}</b>: {r.permissions.map((p: string) => t(`admin.perm.${p}`)).join(', ') || '—'}</p>)}
         <input value={name} placeholder={t('admin.role_name')} onChange={(e) => setName(e.target.value)} />
         <div className="tabs">{rows?.all_permissions.map((p: string) => (
-          <label className="check" key={p}><input type="checkbox" checked={perms.includes(p)} onChange={(e) => setPerms(e.target.checked ? [...perms, p] : perms.filter((x) => x !== p))} />{p}</label>))}</div>
-        <button className="btn" disabled={!name} onClick={addRole}>{t('add')}</button></div>
+          <label className="check" key={p}><input type="checkbox" checked={perms.includes(p)} onChange={(e) => setPerms(e.target.checked ? [...perms, p] : perms.filter((x) => x !== p))} />{t(`admin.perm.${p}`)}</label>))}</div>
+        <button className="btn" disabled={!name || !superuser} onClick={addRole}>{t('add')}</button>
+        {!superuser && <p className="muted small">{t('admin.only_superadmin')}</p>}</div>
       <div className="card"><h3>{t('admin.new_staff')}</h3>
         <div className="field"><input value={staff.username} placeholder={t('admin.username')} onChange={(e) => setStaff({ ...staff, username: e.target.value })} /></div>
         <div className="field"><input type="password" value={staff.password} placeholder={t('admin.password')} autoComplete="new-password" onChange={(e) => setStaff({ ...staff, password: e.target.value })} /></div>
         <div className="field"><select value={staff.role_id} onChange={(e) => setStaff({ ...staff, role_id: e.target.value })}>
           <option value="">—</option>{rows?.roles.map((r: any) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
-        <button className="btn" onClick={addStaff}>{t('add')}</button>
+        <button className="btn" disabled={!superuser} onClick={addStaff}>{t('add')}</button>
         {created && <div className="notice"><p>{t('admin.shown_once')}</p><p style={{ wordBreak: 'break-all' }}>{created.totp_uri}</p><p>{created.backup_codes.join('  ')}</p></div>}</div>
     </div>
   );

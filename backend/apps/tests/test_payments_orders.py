@@ -139,6 +139,7 @@ class WalletTests(Base):
 class OrderFlow(Base):
     def setUp(self):
         super().setUp()
+        self.legacy_fee()
         self.s = self.seller(delivery=1000)
         self.o = self.offer(self.s, price=10000, stock=50, cost=6000)
         self.c = self.user()
@@ -148,7 +149,7 @@ class OrderFlow(Base):
         return self.api.post('/api/v1/cart', {'offer_id': (offer or self.o).id, 'qty': qty}, format='json')
 
     def order(self, mode='full', city='Tashkent'):
-        return self.api.post('/api/v1/orders', {'city': city, 'payment_mode': mode}, format='json')
+        return self.api.post('/api/v1/orders', {'city': city, 'payment_mode': mode, 'address': 'Chilonzor 1-5'}, format='json')
 
     def fund(self, amount):
         wallet.change(self.c, Decimal(amount), 'topup')
@@ -160,13 +161,13 @@ class OrderFlow(Base):
         self.assertEqual(r['delivery_total'], '1000.00')
         self.assertEqual(r['total'], '101000.00')
         self.assertEqual(r['prepayment'], '5050.00')              # 5% of order
-        self.assertEqual(Order.objects.get().commission_total, Decimal('10000.00'))   # 10% default, goods only
+        self.assertEqual(Order.objects.get().commission_total, Decimal('3000.00'))    # 3% default agent fee, goods only
         self.o.refresh_from_db()
         self.assertEqual(self.o.stock, 40)
 
     def test_client_cannot_inject_prices(self):
         self.cart(1)
-        r = self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'full', 'total': '1',
+        r = self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'full', 'address': 'Chilonzor 1-5', 'total': '1',
                                              'goods_total': '1', 'prepayment': '0'}, format='json').json()
         self.assertEqual(r['total'], '11000.00')
 
@@ -182,9 +183,19 @@ class OrderFlow(Base):
         self.assertEqual((r['prepayment'], r['status']), ('0.00', 'paid'))   # nothing to pay online
 
     def test_prepayment_percent_configurable(self):
-        Setting.objects.create(key='prepayment_percent', value=10)
+        Setting.objects.filter(key='prepayment_percent').update(value=10)
         self.cart(10)
         self.assertEqual(self.order().json()['prepayment'], '10100.00')
+
+    def test_new_defaults_first_order_free_then_two_percent(self):
+        Setting.objects.filter(key__startswith='prepayment_').delete()     # back to the shipped defaults
+        self.cart(10)
+        first = self.order().json()
+        self.assertEqual(first['prepayment'], '0.00')                    # first order: no service fee
+        self.fund('200000')
+        self.assertEqual(self.api.post(f"/api/v1/orders/{first['id']}/pay").json()['status'], 'paid')
+        self.cart(10)
+        self.assertEqual(self.order().json()['prepayment'], '2020.00')   # 2% of 101 000
 
     def test_insufficient_funds_then_pay(self):
         self.cart(10)
@@ -199,7 +210,7 @@ class OrderFlow(Base):
         self.assertEqual(self.cart(999).status_code, 400)                  # more than stock
         self.cart(1)
         self.assertEqual(self.order(city='Nukus').json()['error'], 'no_delivery_to_city')
-        self.assertEqual(self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'x'}, format='json').status_code, 400)
+        self.assertEqual(self.api.post('/api/v1/orders', {'city': 'Tashkent', 'payment_mode': 'x', 'address': 'Chilonzor 1-5'}, format='json').status_code, 400)
 
     def test_no_oversell(self):
         self.cart(40)
@@ -242,9 +253,14 @@ class OrderFlow(Base):
         self.login(self.s.user)
         self.assertEqual(self.api.post(f'/api/v1/sellers/me/orders/{oid}/fulfill').status_code, 200)
         self.assertEqual(Order.objects.get().status, 'completed')
-        self.assertEqual(SellerLedger.objects.get().amount, Decimal('91000.00'))   # 100000 + 1000 - 10000
+        self.assertFalse(SellerLedger.objects.exists())          # the seller's own "delivered" credits nothing
+        self.login(self.c)
+        self.assertEqual(self.api.post(f'/api/v1/orders/{oid}/confirm-receipt').status_code, 200)
+        self.assertEqual(self.api.post(f'/api/v1/orders/{oid}/confirm-receipt').status_code, 200)   # idempotent
+        self.assertEqual(SellerLedger.objects.get().amount, Decimal('98000.00'))   # 100000 + 1000 - 3000
+        self.login(self.s.user)
         a = self.api.get('/api/v1/sellers/me/analytics').json()
-        self.assertEqual((a['revenue'], a['margin'], a['payable_balance']), ('100000.00', '40000.00', '91000.00'))
+        self.assertEqual((a['revenue'], a['margin'], a['payable_balance']), ('100000.00', '40000.00', '98000.00'))
 
     def test_analytics_without_cost_has_no_margin(self):
         s = self.seller(); o = self.offer(s, name='NoCost')
@@ -257,9 +273,25 @@ class OrderFlow(Base):
         oid = self.paid_order()
         self.login(self.s.user)
         self.api.post(f'/api/v1/sellers/me/orders/{oid}/fulfill')
+        self.assertEqual(self.api.post('/api/v1/sellers/me/payouts', {'amount': '98000'}, format='json').status_code, 400)
+        osvc.confirm_receipt(oid, self.c)                                       # the client confirms receipt
         self.assertEqual(self.api.post('/api/v1/sellers/me/payouts', {'amount': '999999'}, format='json').status_code, 400)
-        self.assertEqual(self.api.post('/api/v1/sellers/me/payouts', {'amount': '91000'}, format='json').status_code, 201)
+        # bank details are required first (they go into the bank payment registry)
+        self.assertEqual(self.api.post('/api/v1/sellers/me/payouts', {'amount': '98000'}, format='json').data['error'],
+                         'bank_details_required')
+        self.assertEqual(self.api.patch('/api/v1/sellers/me', {'bank_account': '123'}, format='json').status_code, 400)
+        self.assertEqual(self.api.patch('/api/v1/sellers/me', {'inn': '123456789', 'bank_account': '2020 8000 0000 0000 0001',
+                                        'bank_mfo': '00014', 'bank_name': '=HYPERLINK()'}, format='json').status_code, 200)
+        self.assertEqual(self.api.post('/api/v1/sellers/me/payouts', {'amount': '98000'}, format='json').status_code, 201)
         self.assertEqual(self.api.post('/api/v1/sellers/me/payouts', {'amount': '1'}, format='json').status_code, 400)
+        staff = self.user('staff')
+        staff.is_staff = staff.is_superuser = True
+        staff.save()
+        self.login(staff)
+        from apps.adminpanel.reports import EXPORTS
+        header, rows = EXPORTS['payout-registry']
+        row = dict(zip(header, list(rows())[0]))
+        self.assertEqual((row['inn'], row['bank_account'], row['amount']), ('123456789', '20208000000000000001', Decimal('98000')))
 
     # ---- refunds
     def staff(self):
@@ -284,10 +316,33 @@ class OrderFlow(Base):
     def test_refund_seller_fault_full_and_clawback(self):
         oid = self.paid_order()
         self.login(self.s.user); self.api.post(f'/api/v1/sellers/me/orders/{oid}/fulfill')
+        osvc.confirm_receipt(oid, self.c)                                     # payable 98000 credited
         r = osvc.refund_order(oid, 'seller', self.staff())
         self.assertEqual(r.amount, Decimal('101000.00'))                      # everything, incl. prepayment
         from django.db.models import Sum
-        self.assertEqual(SellerLedger.objects.filter(seller=self.s).aggregate(s=Sum('amount'))['s'], Decimal('-10000.00'))
+        # exactly what was credited is clawed back (not goods + delivery incl. BMG's commission)
+        self.assertEqual(SellerLedger.objects.filter(seller=self.s).aggregate(s=Sum('amount'))['s'], Decimal('0.00'))
+        self.assertEqual(SellerLedger.objects.get(kind='reversal').amount, Decimal('-98000.00'))
+
+    def test_unpaid_order_can_be_cancelled_and_expires(self):
+        self.cart(10); oid = self.order().json()['id']
+        self.o.refresh_from_db(); self.assertEqual(self.o.stock, 40)
+        self.assertEqual(self.api.post(f'/api/v1/orders/{oid}/cancel').status_code, 200)
+        self.o.refresh_from_db(); self.assertEqual(self.o.stock, 50)          # stock returned
+        self.assertEqual(self.api.post(f'/api/v1/orders/{oid}/cancel').status_code, 400)
+        self.cart(10); oid = self.order().json()['id']
+        from datetime import timedelta
+        from django.utils import timezone
+        Order.objects.filter(pk=oid).update(created_at=timezone.now() - timedelta(hours=2))
+        self.assertEqual(osvc.expire_unpaid(), 1)
+        self.o.refresh_from_db(); self.assertEqual(self.o.stock, 50)
+        self.assertEqual(Order.objects.get(pk=oid).cancel_reason, 'payment_timeout')
+
+    def test_open_unpaid_orders_are_capped(self):
+        for _ in range(3):
+            self.cart(1); self.assertEqual(self.order().status_code, 201)
+        self.cart(1)
+        self.assertEqual(self.order().json()['error'], 'too_many_unpaid_orders')
 
     def test_client_fault_not_allowed_after_completion(self):
         oid = self.paid_order()
@@ -309,3 +364,40 @@ class OrderFlow(Base):
         self.cart(1); oid = self.order().json()['id']
         with self.assertRaises(osvc.OrderError):
             osvc.refund_order(oid, 'bmg', self.staff())
+
+
+class CashCommissionTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.legacy_fee()
+
+    def _cash_order(self, pct):
+        from apps.core.models import Setting
+        from apps.orders import services as svc
+        from apps.orders.models import CartItem
+        if pct is not None:
+            Setting.objects.update_or_create(key='cash_commission_percent', defaults={'value': pct})
+        s = self.seller()
+        o = self.offer(s, price=10000)
+        c = self.user()
+        CartItem.objects.create(user=c, offer=o, qty=Decimal(3))
+        order = svc.create_order(c, 'Tashkent', 'cash')
+        from apps.payments import wallet
+        wallet.change(c, order.amount_due_online, 'topup')
+        svc.pay_order(c, order.id)
+        svc.fulfill(order.id, s)
+        return s, order
+
+    def test_default_zero_books_nothing(self):
+        from apps.orders.models import SellerLedger
+        s, _ = self._cash_order(None)
+        self.assertFalse(SellerLedger.objects.filter(seller=s).exists())
+
+    def test_cash_commission_becomes_seller_debt_and_revenue(self):
+        from apps.adminpanel.reports import bmg_revenue
+        from apps.orders.models import SellerLedger
+        s, order = self._cash_order(4)
+        e = SellerLedger.objects.get(seller=s)
+        self.assertEqual((e.kind, e.amount), ('cash_comm', Decimal('-1200.00')))   # 4% of 30000 goods, not delivery
+        order.refresh_from_db()
+        self.assertEqual(bmg_revenue(order), order.prepayment + Decimal('1200'))

@@ -5,7 +5,7 @@ import type { Design } from './house/design';
 const KEY = 'bmg.pending';
 
 export type Pending =
-  | { kind: 'calc'; form: Record<string, string>; design?: Design; zones: string[]; res: any }
+  | { kind: 'calc'; form: Record<string, string>; design?: Design; zones: string[]; res: any; program?: any }
   | { kind: 'cart'; offer_id: number; qty: string };
 
 export function savePending(p: Pending) {

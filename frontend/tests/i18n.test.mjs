@@ -5,6 +5,11 @@ import path from 'node:path';
 
 const load = (l) => JSON.parse(fs.readFileSync(`src/i18n/${l}.json`, 'utf8'));
 const dicts = { ru: load('ru'), uz: load('uz'), en: load('en') };
+const { toOzDict } = await import('../src/lib/uzcyr.mjs');
+
+test('oz.json (Uzbek Cyrillic) is generated from uz.json and up to date', () => {
+  assert.deepEqual(load('oz'), toOzDict(dicts.uz), 'run: node scripts/gen-oz.mjs');
+});
 
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -39,16 +44,32 @@ test('every static t("key") used in code exists', () => {
 test('every dynamic t(`prefix.${x}`) has entries for known values', () => {
   const expect = {
     'account.': ['wallet', 'orders', 'complaint', 'reviews'],
-    'admin.tab.': ['sellers', 'commission', 'settings', 'complaints', 'audit', 'orders', 'payouts', 'roles', 'analytics', 'quality', 'flags', 'reviews', 'content', 'reports', 'accounting', 'model'],
+    'admin.tab.': ['home', 'applications', 'sellers', 'commission', 'settings', 'complaints', 'audit', 'orders', 'payouts', 'roles', 'analytics', 'quality', 'flags', 'reviews', 'content', 'reports', 'accounting', 'model', 'crm', 'imports', 'prorabs', 'prorab_payouts', 'price_index'],
+    'prorab.status.': ['pending', 'approved', 'blocked'], 'prorab.bonus.': ['pending', 'credited', 'void'],
+    'prorab.f.': ['name', 'city', 'about', 'card', 'holder'],
+    'admin.index.f.': ['slug', 'name_uz', 'name_ru', 'name_en', 'category_slug', 'grade', 'unit', 'keyword'],
     'fault.': ['client', 'seller', 'bmg'], 'files.': ['document', 'photo'],
     'home.step': ['1.t', '1.d', '2.t', '2.d', '3.t', '3.d'],
     'import.err.': ['name_required', 'price_invalid', 'stock_required', 'category_required'],
     'import.field.': ['name', 'price', 'stock', 'category', 'unit', 'cost_price'],
     'ledger.': ['topup', 'order_payment', 'refund'], 'order.mode_': ['full', 'cash'],
-    'seller.tab.': ['import', 'offers', 'delivery', 'files', 'orders', 'analytics', 'profile'],
-    'setting.': ['prepayment_percent', 'prepayment_min_order_sum', 'prepayment_cash_percent', 'seller_identity_check', 'default_commission_percent', 'large_object_area', 'bypass_check_days', 'support_phone', 'support_telegram', 'support_email', 'tax_accounting_enabled', 'vat_rate'],
+    'seller.tab.': ['import', 'offers', 'delivery', 'files', 'orders', 'invoices', 'analytics', 'profile'],
+    'setting.': ['prepayment_percent', 'prepayment_min_order_sum', 'prepayment_cash_percent', 'cash_commission_percent', 'seller_identity_check', 'default_commission_percent', 'large_object_area', 'bypass_check_days', 'support_phone', 'support_telegram', 'support_email'],
     'status.': ['pending_payment', 'paid', 'completed', 'cancelled'], 'type.': ['apartment', 'house', 'complex'],
-    'zone.': ['walls', 'floor', 'ceiling', 'roof'],
+    'zone.': ['walls', 'floor', 'ceiling', 'roof', 'structure'],
+    'room.': ['living', 'bedroom', 'kids', 'office', 'kitchen', 'bathroom', 'toilet', 'hall', 'dressing', 'utility', 'storage', 'garage'],
+    'calc.basis.': ['envelope', 'partitions', 'finish', 'paint', 'wall_tile', 'floor', 'ceiling', 'roof', 'strip_m', 'slab', 'raft', 'frame', 'basement_wall', 'basement_floor', 'waterproof'],
+    'admin.group.': ['main', 'people', 'money', 'accounting', 'support', 'system'],
+    'admin.desc.': ['home', 'sellers', 'applications', 'commission', 'quality', 'flags', 'orders', 'payouts', 'analytics', 'reports', 'model', 'accounting', 'complaints', 'reviews', 'content', 'settings', 'roles', 'audit', 'crm', 'imports', 'prorabs', 'prorab_payouts', 'price_index'],
+    'admin.perm.': ['sellers', 'roles', 'support', 'audit', 'settings', 'orders', 'refunds', 'finance', 'accounting', 'documents', 'catalog'],
+    'acc.sub.': ['summary', 'deals', 'documents', 'reconcile', 'parties', 'settings'],
+    'acc.deal.': ['paid', 'delivered', 'confirmed', 'paid_out', 'refunded'],
+    'acc.kind.': ['commission', 'seller_inv', 'act', 'registry', 'storno'], 'acc.doc.': ['draft', 'posted', 'reversed'],
+    'acc.contract.': ['none', 'pending', 'confirmed', 'terminated'],
+    'acc.set.': ['default_commission_percent', 'vat_rate', 'brv_value', 'vat_threshold_brv', 'bmg_name', 'bmg_inn', 'bmg_address', 'bmg_bank_name', 'bmg_bank_account', 'bmg_bank_mfo'],
+    'acc.req.': ['company_name', 'inn', 'legal_address', 'bank_name', 'bank_account', 'bank_mfo', 'contract_number'],
+    'crm.status.': ['pending', 'delivered', 'failed'],
+    'import.seller_by.': ['inn', 'name', 'ai', 'staff'],
   };
   const miss = [];
   for (const [p, vals] of Object.entries(expect)) for (const v of vals) if (!((p + v) in dicts.ru)) miss.push(p + v);
@@ -62,7 +83,8 @@ test('every backend error code has a message', () => {
 });
 
 test('no raw HTML injection sinks other than the audited ones', () => {
-  const allowed = new Set(['src/app/[lang]/layout.tsx', 'src/app/[lang]/product/[id]/page.tsx']);
+  // JSON-LD with '<' escaped (product, price index) and the nonce'd theme script (layout)
+  const allowed = new Set(['src/app/[lang]/layout.tsx', 'src/app/[lang]/product/[id]/page.tsx', 'src/app/[lang]/index/page.tsx']);
   const bad = walk('src').filter((f) => fs.readFileSync(f, 'utf8').includes('dangerouslySetInnerHTML') && !allowed.has(f));
   assert.deepEqual(bad, []);
 });

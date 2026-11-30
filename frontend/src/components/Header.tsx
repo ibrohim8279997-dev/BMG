@@ -87,7 +87,7 @@ export default function Header() {
           <ThemeToggle />
           <select className="lang" value={lang} aria-label="language"
                   onChange={(e) => router.push(`/${e.target.value}${rest}`)}>
-            {LANGS.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
+            {LANGS.map((l) => <option key={l} value={l}>{l === 'oz' ? t('lang.oz_short') : l.toUpperCase()}</option>)}
           </select>
         </div>
       </div>

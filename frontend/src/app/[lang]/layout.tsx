@@ -1,4 +1,6 @@
+import GrowthLinks from '@/components/GrowthLinks';
 import type { ReactNode } from 'react';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { LANGS, getDict, isLang } from '@/i18n';
 import Providers from '@/components/Providers';
@@ -10,6 +12,7 @@ import { Cormorant_Garamond, Inter, Manrope } from 'next/font/google';
 import FooterGroup from '@/components/FooterGroup';
 import InstallButton from '@/components/InstallButton';
 import Logo from '@/components/Logo';
+import Intro, { introInit } from '@/components/Intro';
 import { serverApi } from '@/lib/api';
 import './globals.css';
 import './studio.css';
@@ -18,6 +21,9 @@ const body = Inter({ subsets: ['latin', 'cyrillic'], variable: '--font-body', di
 const heading = Manrope({ subsets: ['latin', 'cyrillic'], variable: '--font-heading', display: 'swap', weight: ['600', '700', '800'] });
 
 const display = Cormorant_Garamond({ subsets: ['latin', 'latin-ext', 'cyrillic'], variable: '--font-display-serif', display: 'swap', weight: ['400', '500', '600'], style: ['normal', 'italic'] });
+
+// Every page carries a per-request CSP nonce on its inline scripts, so pages are rendered per request (never prerendered).
+export const dynamic = 'force-dynamic';
 
 export function generateStaticParams() {
   return LANGS.map((lang) => ({ lang }));
@@ -38,6 +44,7 @@ export default async function RootLayout({ children, params }: { children: React
   const { lang } = await params;
   if (!isLang(lang)) notFound();
   const dict = getDict(lang);
+  const nonce = (await headers()).get('x-nonce') || undefined;
   const cfg = await serverApi<{ phone: string; telegram: string; email: string }>('/api/v1/config');
   const contacts = [cfg?.phone, cfg?.telegram, cfg?.email].filter(Boolean) as string[];
   return (
@@ -47,9 +54,12 @@ export default async function RootLayout({ children, params }: { children: React
         <meta name="color-scheme" content="light dark" />
         <meta name="theme-color" content="#f3f0ea" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#11100d" media="(prefers-color-scheme: dark)" />
-        <script dangerouslySetInnerHTML={{ __html: themeInit + modeInit }} />
+        {/* Browsers hide the nonce attribute from the DOM after load (it reads back as ""), so React would flag a
+            server/client attribute mismatch here; the nonce still works, so suppress the warning on this element only. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInit + modeInit + introInit }} />
       </head>
       <body>
+        <Intro />
         <Providers lang={lang} dict={dict}>
           <a className="skip" href="#main">{dict['skip']}</a>
           <Header />
@@ -62,6 +72,7 @@ export default async function RootLayout({ children, params }: { children: React
                   <li><Link href={`/${lang}/catalog`}>{dict['nav.catalog']}</Link></li>
                   <li><Link href={`/${lang}/calculator`}>{dict['nav.calculator']}</Link></li>
                   <li><Link href={`/${lang}/sellers`}>{dict['nav.sellers']}</Link></li>
+                  <GrowthLinks />
                   <li><Link href={`/${lang}/login`}>{dict['nav.login']}</Link></li></ul></FooterGroup>
                 <FooterGroup title={dict['foot.company']}><ul>
                   <li><Link href={`/${lang}/about`}>{dict['nav.about']}</Link></li>

@@ -17,6 +17,18 @@ class Base(TestCase):
         self.api = APIClient()
         self._n = 0
 
+    def legacy_fee(self):
+        """Pin the pre-2026-11-28 economics (5% fee, first order not free) for tests written against them."""
+        from apps.core.models import Setting
+        for k, v in (('prepayment_percent', 5), ('prepayment_cash_percent', 5), ('prepayment_first_order_free', False)):
+            Setting.objects.update_or_create(key=k, defaults={'value': v})
+
+    def enable(self, *features):
+        """Turn on frozen features (Setting feature_*) for tests of those features."""
+        from apps.core.models import Setting
+        for f in features:
+            Setting.objects.update_or_create(key=f'feature_{f}', defaults={'value': True})
+
     def user(self, role='client', phone=None):
         self._n += 1
         phone = phone or f'+99890{self._n:07d}'
@@ -24,7 +36,8 @@ class Base(TestCase):
 
     def seller(self, status='approved', city='Tashkent', delivery=100):
         u = self.user('seller')
-        s = Seller.objects.create(user=u, company_name=f'Co{u.id}', status=status, contact_phone=u.phone)
+        s = Seller.objects.create(user=u, company_name=f'Co{u.id}', status=status, contact_phone=u.phone,
+                                  contract_status='confirmed')
         if city:
             DeliveryRule.objects.create(seller=s, region=city, cost=Decimal(delivery))
         return s
@@ -41,6 +54,22 @@ class Base(TestCase):
 
     def login(self, user):
         self.api.force_authenticate(user)  # authentication bypass for feature tests only
+
+    def admin_login(self, username='superadmin'):
+        """A real admin session (password + TOTP) for /admin-api tests; send REMOTE_ADDR='10.0.0.1' with each call."""
+        import pyotp
+        from apps.accounts.models import TotpDevice
+        pw = 'Adm1n-pass-for-tests!'
+        u = User.objects.create_user(username, password=pw, is_staff=True, is_superuser=True, role='staff')
+        sec = pyotp.random_base32()
+        TotpDevice.objects.create(user=u, secret=sec)
+        self.api.force_authenticate(None)
+        r = self.api.post('/admin-api/login', {'username': username, 'password': pw, 'otp': pyotp.TOTP(sec).now()},
+                          format='json', REMOTE_ADDR='10.0.0.1')
+        assert r.status_code == 200, r.content
+        return u
+
+    admin_login = override_settings(ADMIN_ALLOWED_IPS=['10.0.0.1'])(admin_login)
 
 
 def xlsx_bytes(rows):
