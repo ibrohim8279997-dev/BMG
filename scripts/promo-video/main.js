@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, prog, lerp, eo3, eo5, eob, eio, rng } from './util.js';
 import { buildHouse, updateHouse, buildMaterial, setGroupOpacity, buildBasket, buildParticles, updateParticles } from './objects.js';
+import { updateHP, platesReady } from './hp.js';
 import { logoSvg, updateHead, updateSub, updateS2, updatePhone, updatePay } from './dom.js';
 const $ = id => document.getElementById(id);
 const W = 1080, H = 1920;
@@ -69,7 +70,7 @@ export function seek(t) {
   if (t < 3.3) { hv = true; t0 = 0; hy = 1290; hs = .8 * (1 - eio(prog(t, 2.95, 3.3))); rotY = .5 + t * .9; }
   else if (t >= 8.0 && t < 18.5) { hv = true; t0 = 8.4; hy = 1545; hs = .5 * eob(prog(t, 8.0, 8.5)) * (1 - eio(prog(t, 18.0, 18.4))); rotY = .6 + (t - 8) * .55; glow = prog(t, 14, 17); }
   else if (t >= 24) { hv = true; t0 = -50; hy = 1470; hs = .72 * eob(prog(t, 24.0, 24.7)); rotY = .5 + (t - 24) * .6; glow = 1; }
-  house.visible = hv && hs > .003;
+  house.visible = false; updateHP(t);
   if (house.visible) { updateHouse(house, t, t0, glow); const w = s2w(540, hy, 0); house.position.copy(w); house.scale.setScalar(Math.max(hs, .001) * 1.0); house.rotation.y = rotY; }
 
   // ---- materials ----
@@ -122,4 +123,4 @@ export function seek(t) {
   $('flash').style.opacity = clamp((prog(t, 29.7, 29.9) - prog(t, 29.9, 30.0)) * .9);
   return true;
 }
-window.seek = seek; window.__ready = true;
+platesReady().then(() => { window.seek = seek; window.__ready = true; });

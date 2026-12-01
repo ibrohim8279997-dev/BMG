@@ -4,6 +4,8 @@ html, body { width: 1080px; height: 1920px; background: #000; overflow: hidden; 
 #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #000; transform-origin: 50% 50%; }
 #bg, #world, #gl { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
 #world > * { position: absolute; }
+#hp { transform-origin: 540px 1020px; }
+.hpi { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 540px 1020px; -webkit-mask-image: radial-gradient(ellipse 64% 30% at 50% 52%, #000 52%, transparent 100%); mask-image: radial-gradient(ellipse 64% 30% at 50% 52%, #000 52%, transparent 100%); }
 #gl { filter: drop-shadow(0 0 28px rgba(0,120,255,.55)); }
 
 /* headline */
