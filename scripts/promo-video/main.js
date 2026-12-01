@@ -21,7 +21,7 @@ const parts = buildParticles(); scene.add(parts);
 const KINDS = ['block', 'cement', 'rebar', 'roof'];
 const mats = KINDS.map(k => { const g = buildMaterial(k); scene.add(g); return g; });
 const TARGET = [[200, 1390], [880, 1400], [220, 1250], [860, 1250]];
-const FLY = [16.0, 16.55, 17.1, 17.65];
+const FLY = [16.5, 17.1, 17.7, 18.3];
 
 /* screen px -> world point on plane z = zp */
 const ray = new THREE.Raycaster();
@@ -50,7 +50,7 @@ function drawBg(t, energy) {
 }
 
 /* ---------- timeline helpers ---------- */
-const SCENE_CUTS = [3.0, 8.0, 18.0, 24.0];
+const SCENE_CUTS = [3.0, 8.0, 19.0, 24.0];
 function whip(t) {
   let best = 0, tx = 0;
   for (const T of SCENE_CUTS) { const d = t - T; if (Math.abs(d) < .2) { const k = 1 - Math.abs(d) / .2; if (k > best) { best = k; tx = (d < 0 ? -1 : 1) * eo3(k) * 520 * (d < 0 ? 1 : -1) * -1; tx = (d < 0 ? -1 : 1) * 620 * eo3(k) * (d < 0 ? 1 : -1); } } }
@@ -62,20 +62,20 @@ export function seek(t) {
   const energy = clamp(.25 + t / 30 * .9);
   drawBg(t, energy);
   // camera: slow dolly per scene
-  const sceneStart = t < 3 ? 0 : t < 8 ? 3 : t < 18 ? 8 : t < 24 ? 18 : 24, sceneEnd = [3, 8, 18, 24, 30][[0, 3, 8, 18, 24].indexOf(sceneStart)];
+  const sceneStart = t < 3 ? 0 : t < 8 ? 3 : t < 19 ? 8 : t < 24 ? 19 : 24, sceneEnd = [3, 8, 19, 24, 30][[0, 3, 8, 19, 24].indexOf(sceneStart)];
   const dolly = prog(t, sceneStart, sceneEnd); cam.position.set(Math.sin(t * .5) * .25, 3.3, 9.4 - 1.0 * (sceneStart === 24 ? 1 - dolly : dolly)); cam.lookAt(0, 1.0, 0); cam.updateMatrixWorld(true);
 
   // ---- house ----
   let hv = false, hs = 1, hy = 1150, rotY = 0, t0 = 0, glow = 0;
   if (t < 3.3) { hv = true; t0 = 0; hy = 1290; hs = .8 * (1 - eio(prog(t, 2.95, 3.3))); rotY = .5 + t * .9; }
-  else if (t >= 8.0 && t < 18.5) { hv = true; t0 = 8.4; hy = 1545; hs = .5 * eob(prog(t, 8.0, 8.5)) * (1 - eio(prog(t, 18.0, 18.4))); rotY = .6 + (t - 8) * .55; glow = prog(t, 14, 17); }
+  else if (t >= 8.0 && t < 19.5) { hv = true; t0 = 8.4; hy = 1545; hs = .5 * eob(prog(t, 8.0, 8.5)) * (1 - eio(prog(t, 18.0, 18.4))); rotY = .6 + (t - 8) * .55; glow = prog(t, 14, 17); }
   else if (t >= 24) { hv = true; t0 = -50; hy = 1470; hs = .72 * eob(prog(t, 24.0, 24.7)); rotY = .5 + (t - 24) * .6; glow = 1; }
   house.visible = false; updateHP(t);
   if (house.visible) { updateHouse(house, t, t0, glow); const w = s2w(540, hy, 0); house.position.copy(w); house.scale.setScalar(Math.max(hs, .001) * 1.0); house.rotation.y = rotY; }
 
   // ---- materials ----
   mats.forEach((g, i) => {
-    const st = FLY[i], s4 = 18.45 + i * .22; const vis = t >= st && t < 20.7; g.visible = vis; if (!vis) return;
+    const st = FLY[i], s4 = 19.45 + i * .2; const vis = t >= st && t < 21.9; g.visible = vis; if (!vis) return;
     const tg = TARGET[i]; let sx, sy, sc, o = 1; const spin = (t - st) * 1.4;
     if (t < s4) { const p = clamp((t - st) / .85), e = eo3(p); const a = [540, 800];
       sx = lerp(a[0], tg[0], e); sy = lerp(a[1], tg[1], e) - Math.sin(Math.PI * p) * 260; const lt = Math.max(0, t - st - .85); sy -= Math.abs(Math.sin(lt * 8)) * Math.exp(-lt * 3.2) * 80 + Math.sin(t * 2.2 + i) * 6;
@@ -86,15 +86,15 @@ export function seek(t) {
   });
 
   // ---- basket ----
-  const bv = t >= 18.2 && t < 24.4; basketPivot.visible = bv; parts.visible = bv;
+  const bv = t >= 19.1 && t < 24.4; basketPivot.visible = bv; parts.visible = bv;
   if (bv) {
-    const bs = 1.05 * eob(prog(t, 18.2, 18.8)) * (1 - eio(prog(t, 23.8, 24.3)));
-    const hop = Math.abs(Math.sin(prog(t, 20.4, 20.9) * Math.PI)) * 40 * (t > 20.4 && t < 20.9);
+    const bs = 1.05 * eob(prog(t, 19.1, 19.7)) * (1 - eio(prog(t, 23.8, 24.3)));
+    const hop = Math.abs(Math.sin(prog(t, 21.3, 21.8) * Math.PI)) * 40 * (t > 21.3 && t < 21.8);
     basketPivot.position.copy(s2w(540, 920 - hop, 0)); basketPivot.scale.setScalar(Math.max(bs, .001));
-    basket.rotation.y = Math.PI * 2 * eio(prog(t, 20.9, 22.7)) + .3;
-    const { lid, lidEdge, H: bh } = basket.userData; const lp = eob(prog(t, 20.3, 20.85));
-    lid.visible = lidEdge.visible = t > 20.3; lid.position.y = bh / 2 + (1 - lp) * 1.6; lidEdge.position.y = lid.position.y; lid.scale.setScalar(.3 + .7 * lp); lidEdge.scale.setScalar(.3 + .7 * lp);
-    parts.position.copy(basketPivot.position); parts.scale.setScalar(bs); updateParticles(parts, t, 19.0, 24.2);
+    basket.rotation.y = Math.PI * 2 * eio(prog(t, 21.9, 23.5)) + .3;
+    const { lid, lidEdge, H: bh } = basket.userData; const lp = eob(prog(t, 21.3, 21.85));
+    lid.visible = lidEdge.visible = t > 21.3; lid.position.y = bh / 2 + (1 - lp) * 1.6; lidEdge.position.y = lid.position.y; lid.scale.setScalar(.3 + .7 * lp); lidEdge.scale.setScalar(.3 + .7 * lp);
+    parts.position.copy(basketPivot.position); parts.scale.setScalar(bs); updateParticles(parts, t, 20.0, 24.2);
   }
 
   // ---- lights react ----

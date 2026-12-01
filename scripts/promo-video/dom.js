@@ -9,8 +9,8 @@ export const logoSvg = (id = 'a') => `<svg viewBox="0 0 64 64"><defs><linearGrad
 /* ---------- headlines (kinetic words) ---------- */
 const HEADS = [
   { a: 3.2, b: 7.9, size: 86, lines: [['Бегаешь', 'по'], ['базарам?'], ['Переплачиваешь?']], at: [3.35, 3.55, 3.8, 5.3] , em: ['базарам?', 'Переплачиваешь?'] },
-  { a: 8.2, b: 17.9, size: 74, lines: [['Описал', 'объект', '→'], ['получил', 'смету'], ['за 1 минуту']], at: [8.4, 8.55, 8.7, 8.95, 9.1, 9.35], em: ['смету', 'за 1 минуту'] },
-  { a: 18.2, b: 23.9, size: 90, lines: [['Всё в одной'], ['корзине.'], ['Оплата через Click']], at: [18.3, 18.5, 18.7, 21.2], em: ['корзине.', 'Click'] },
+  { a: 8.2, b: 18.9, size: 74, lines: [['Описал', 'объект', '→'], ['получил', 'смету'], ['за 1 минуту']], at: [8.4, 8.55, 8.7, 8.95, 9.1, 9.35], em: ['смету', 'за 1 минуту'] },
+  { a: 19.2, b: 23.9, size: 90, lines: [['Всё в одной'], ['корзине.'], ['Оплата через Click']], at: [19.3, 19.5, 19.7, 22.0], em: ['корзине.', 'Click'] },
   { a: 24.3, b: 30, size: 88, lines: [['BMG —'], ['стройка в'], ['одном месте']], at: [24.4, 24.7, 25.0, 25.3], em: ['BMG —', 'одном месте'] },
 ];
 const HOOK = { text1: 'СТРОЙКА БЕЗ', text2: 'ЛИШНИХ ТРАТ' };
@@ -44,11 +44,11 @@ export function updateHead(t) {
 /* ---------- subtitles ---------- */
 const SUBS = [
   [.2, 1.5, 'СТРОЙКА без лишних трат?!'], [1.7, 2.95, 'ДА, ТАК МОЖНО!'],
-  [3.1, 4.6, 'Ты всё ещё бегаешь по базарам?'], [4.8, 6.1, 'Сравниваешь цены...'], [6.2, 7.9, 'переплачиваешь...'],
-  [8.1, 9.2, 'А в BMG — ПРОСТО!'], [9.3, 10.6, 'Описал дом: 160 квадратов,'], [10.7, 11.9, 'два этажа, Ташкент —'], [12.0, 13.0, 'И ВСЁ! Смета готова!'],
-  [13.1, 14.6, 'Восемьдесят один миллион'], [14.7, 16.2, 'пятьсот десять тысяч —'], [16.3, 17.2, 'и ты видишь ВСЁ:'], [17.3, 18.0, 'газоблок, цемент,'],
-  [18.1, 19.3, 'Всё в одной корзине.'], [19.5, 21.0, 'Оплатил через Click.'], [21.3, 23.7, 'Ждёшь доставку.'],
-  [24.1, 26.3, 'BMG — стройка в ОДНОМ месте!'], [26.5, 28.2, 'Пиши в директ —'], [28.3, 29.9, 'рассчитаем смету БЕСПЛАТНО!'],
+  [3.1, 4.7, 'Ты всё ещё бегаешь по базарам?'], [5.25, 6.6, 'Сравниваешь цены...'], [6.7, 7.95, 'переплачиваешь...'],
+  [8.1, 9.2, 'А в BMG — ПРОСТО!'], [9.3, 10.7, 'Описал дом: 160 квадратов,'], [10.8, 12.4, 'два этажа, Ташкент —'], [12.45, 13.0, 'И ВСЁ!'], [13.1, 14.0, 'Смета готова!'],
+  [14.1, 15.2, 'Восемьдесят один миллион'], [15.3, 16.35, 'пятьсот десять тысяч —'], [16.4, 17.3, 'и ты видишь ВСЁ:'], [17.4, 19.0, 'газоблок, цемент, арматуру, кровлю!'],
+  [19.6, 20.9, 'Всё в одной корзине.'], [21.0, 22.4, 'Оплатил через Click.'], [22.6, 23.9, 'Ждёшь доставку.'],
+  [24.1, 26.3, 'BMG — стройка в ОДНОМ месте!'], [26.4, 28.3, 'Пиши в директ — рассчитаем смету'], [28.4, 29.9, 'БЕСПЛАТНО!'],
 ];
 const sub = $('sub'); let lastSub = -2;
 export function updateSub(t) {
@@ -104,8 +104,8 @@ phone.innerHTML = `<div class="ph"><div class="notch"></div><div class="bar"><sp
 const typed = (s, a, b, t) => s.slice(0, Math.floor(prog(t, a, b) * (s.length + 1)));
 export function phoneAnchor() { return { x: 540, y: 640 }; }
 export function updatePhone(t) {
-  const vis = t >= 8.0 && t < 18.5; phone.style.display = vis ? 'block' : 'none'; if (!vis) return;
-  const pin = eo5(prog(t, 8.0, 8.8)), pout = eio(prog(t, 17.7, 18.4)); phone.style.opacity = pin * (1 - pout);
+  const vis = t >= 8.0 && t < 19.5; phone.style.display = vis ? 'block' : 'none'; if (!vis) return;
+  const pin = eo5(prog(t, 8.0, 8.8)), pout = eio(prog(t, 18.7, 19.4)); phone.style.opacity = pin * (1 - pout);
   phone.style.transform = `translateY(${(1 - pin) * 500 + Math.sin(t * 1.6) * 8 - pout * 140}px) rotateY(${(1 - pin) * -40 + Math.sin(t * .9) * 5}deg) rotateX(${Math.sin(t * 1.1) * 2}deg) scale(${1 - pout * .3})`;
   $('f1').textContent = typed('160 м²', 8.9, 9.7, t); $('f2').textContent = typed('2 этажа', 10.0, 10.7, t); $('f3').textContent = typed('Ташкент', 10.9, 11.7, t);
   const press = prog(t, 12.0, 12.15) * (1 - prog(t, 12.15, 12.35)); $('btn').style.transform = `scale(${1 - .06 * press})`; $('btn').style.boxShadow = `0 0 ${20 + 60 * press}px rgba(0,163,255,.9)`;
@@ -118,7 +118,7 @@ export function updatePhone(t) {
 const pay = $('pay');
 pay.innerHTML = `<div class="clickbadge" id="cb"><i></i><b>Click</b></div><div class="paid" id="paid"><svg viewBox="0 0 90 90"><circle cx="45" cy="45" r="40" fill="url(#pg)"/><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00A3FF"/><stop offset="1" stop-color="#0047FF"/></linearGradient></defs><path id="chk" d="M26 47l14 14 25-30" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1" stroke-dashoffset="1" pathLength="1"/></svg><span>Оплачено</span></div>`;
 export function updatePay(t) {
-  const on = t >= 21.2 && t < 24.0; pay.style.display = on ? 'block' : 'none'; pay.style.opacity = on ? 1 : 0; if (!on) return;
-  const cb = $('cb'), p = eob(prog(t, 21.3, 21.9)); cb.style.transform = `scale(${p}) translateY(${(1 - p) * 60}px)`; cb.style.opacity = clamp(p * 2) * (1 - prog(t, 23.6, 23.95));
-  const pp = eob(prog(t, 22.5, 23.0)); $('paid').style.opacity = clamp(pp * 2) * (1 - prog(t, 23.6, 23.95)); $('paid').style.transform = `scale(${.6 + .4 * pp})`; $('chk').style.strokeDashoffset = 1 - eo3(prog(t, 22.7, 23.2));
+  const on = t >= 22.2 && t < 24.0; pay.style.display = on ? 'block' : 'none'; pay.style.opacity = on ? 1 : 0; if (!on) return;
+  const cb = $('cb'), p = eob(prog(t, 22.2, 22.8)); cb.style.transform = `scale(${p}) translateY(${(1 - p) * 60}px)`; cb.style.opacity = clamp(p * 2) * (1 - prog(t, 23.6, 23.95));
+  const pp = eob(prog(t, 23.0, 23.4)); $('paid').style.opacity = clamp(pp * 2) * (1 - prog(t, 23.6, 23.95)); $('paid').style.transform = `scale(${.6 + .4 * pp})`; $('chk').style.strokeDashoffset = 1 - eo3(prog(t, 23.1, 23.55));
 }

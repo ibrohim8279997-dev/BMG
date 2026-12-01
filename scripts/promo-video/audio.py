@@ -27,7 +27,7 @@ for b in range(int(DUR / BEAT)):
         add(bass(root[bar % 4]), at, lvl); add(bass(root[bar % 4] * 2, .25), at + BEAT * .75, lvl * .6)
         for k in range(4): add(pluck(arp[(b + k) % 4] * (2 if sec > 24 else 1)), at + k * BEAT / 4 * 1.0, .9)
     elif sec >= 1.5: add(bass(root[bar % 4], .5), at, .6)
-for T in (3.0, 8.0, 18.0, 24.0): add(whoosh(T), T - .25, 1)
+for T in (3.0, 8.0, 19.0, 24.0): add(whoosh(T), T - .25, 1)
 add(riser(0.0, 1.0), 0.0, .5); add(riser(21.5, 24.0), 21.5, 1); add(riser(26.5, 29.5), 26.5, 1)
 add(kick(), 0.0, 1.5); add(ding(), 29.55, 1)
 mix = np.tanh(mix * .9); mix /= max(1e-9, np.abs(mix).max()) / .89

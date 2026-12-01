@@ -17,8 +17,8 @@ export function updateHP(t) {
     set('f1', win(t, .8, 1.1, 1.6, 1.8), `scale(${z}) translateY(${(1 - eo3(prog(t, .8, 1.3))) * -90}px)`);
     set('ex', win(t, 1.55, 1.85, 2.3, 2.55), `scale(${z - .02}) translateY(${(1 - eo3(prog(t, 1.55, 2.2))) * -120}px)`);
     set('a', win(t, 2.25, 2.65, 99, 100), `scale(${z - .04 + .05 * prog(t, 2.2, 3.3)}) translateY(${(1 - eo3(prog(t, 2.25, 2.8))) * -50}px) rotate(${(1 - eo3(prog(t, 2.25, 2.9))) * -1.5}deg)`);
-  } else if (t >= 8.0 && t < 18.5) {                 // small, under the phone; orbits through the other views
-    const e = eob(prog(t, 8.0, 8.7)); box = prog(t, 8.0, 8.5) * (1 - prog(t, 18.0, 18.4));
+  } else if (t >= 8.0 && t < 19.5) {                 // small, under the phone; orbits through the other views
+    const e = eob(prog(t, 8.0, 8.7)); box = prog(t, 8.0, 8.5) * (1 - prog(t, 19.0, 19.4));
     tf = `translateY(${lerp(520, 370, e)}px) scale(${.55 * (.9 + .1 * e)})`;
     const k = (t - 8) / 2.5, i = Math.floor(k) % 4, f = prog(k % 1, .7, 1); const seq = ['b', 'c', 'd', 'a'];
     set(seq[i], 1, `scale(${1 + .03 * (k % 1)})`); set(seq[(i + 1) % 4], f, `scale(1)`);
