@@ -73,14 +73,14 @@ function placeCamera(t, az) {
 
 /* ---------- frame ---------- */
 const CUTS = [4.0, 26.0];
-function whip(t) { for (const T of CUTS) { const d = t - T; if (Math.abs(d) < .2) { const k = 1 - Math.abs(d) / .2; return { k, tx: (d < 0 ? -1 : 1) * -620 * eo3(k) }; } } return { k: 0, tx: 0 }; }
+function whip(t) { for (const T of CUTS) { const d = t - T; const hw = T > 20 ? .13 : .2; if (Math.abs(d) < hw) { const k = 1 - Math.abs(d) / hw; return { k, tx: (d < 0 ? -1 : 1) * -380 * eo3(k) }; } } return { k: 0, tx: 0 }; }
 export function renderFrame(n) {
   const t = n / FPS;
   const az = updateHP(t);
   shakeAmt = (t > 8.4 && t < 8.9 ? (1 - prog(t, 8.4, 8.9)) * .12 : 0) + (t > 16.4 && t < 16.7 ? (1 - prog(t, 16.4, 16.7)) * .25 : 0);
   placeCamera(t, az);
   const inCity = t < 4; city.visible = inCity; site.visible = !inCity;
-  world.fog.density = inCity ? .0016 : .016; world.fog.color.set(inCity ? 0x101a30 : 0x1a2233); world.background.set(inCity ? 0x070c18 : 0x141b2a);
+  world.fog.density = inCity ? .0016 : .016; world.fog.color.set(inCity ? 0x262c46 : 0x1a2233); world.background.set(inCity ? 0x070c18 : 0x141b2a);
   moon.position.copy(inCity ? V(-400, 600, 300) : S(-30, 60, 40)); moon.target.position.copy(inCity ? V(0, 0, -200) : S(10, 0, 10));
   updateSite(site, t);
   const warm = site.userData.warm; warm.material.opacity = t > 16.35 ? .28 * eo3(prog(t, 16.35, 17.2)) : 0;
@@ -119,22 +119,22 @@ export function renderFrame(n) {
   // the flake that closes the lens at 4.0 and the one that lands on the phone at 10.15
   drawHero(t);
   updatePhone(t); updateIcons(t); updatePay(t); updateHead(t); updateSub(t);
-  const w = whip(t), wd = $('world'); wd.style.filter = w.k ? `blur(${w.k * 30}px)` : 'none'; wd.style.transform = w.k ? `translateX(${w.tx}px)` : 'none';
+  const w = whip(t), wd = $('world'); wd.style.filter = w.k ? `blur(${w.k * 30}px)` : 'none'; wd.style.transform = w.k ? `translateX(${w.tx}px) scale(${1 + 2.2 * w.k})` : 'none';
   const st = $('streak'); let so = 0, sx = 0, rot = 0;
-  if (t > .7 && t < 1.4) { const p = prog(t, .75, 1.3); so = Math.sin(Math.PI * p); sx = lerp(-1500, 1500, eo3(p)); rot = -35; } else if (w.k) { so = w.k * .8; }
+  if (t > .7 && t < 1.4) { const p = prog(t, .75, 1.3); so = Math.sin(Math.PI * p); sx = lerp(-1500, 1500, eo3(p)); rot = -35; } else if (w.k) { so = w.k; sx = -w.tx * 1.6; rot = -22; }
   st.style.opacity = so; st.style.transform = `translateX(${sx}px) rotate(${rot}deg)`;
   // colour grade: cold -> warm windows -> brand blue -> warm + blue
   const tint = $('tint'); const warmK = prog(t, 16.4, 17.4) * (1 - prog(t, 19.6, 20.2)) + prog(t, 26, 27) * .6;
   tint.style.background = `linear-gradient(180deg, rgba(40,90,190,${.55 * (1 - warmK)}), rgba(255,150,60,${.45 * warmK}))`;
-  $('logo-top').style.opacity = clamp(prog(t, 1.2, 1.7) * (1 - prog(t, 26.0, 26.4)));
+  $('logo-top').style.opacity = clamp(prog(t, 1.2, 1.7) * (1 - prog(t, 25.55, 25.85)));
   const lb = $('logo-big'), lp2 = eob(prog(t, 26.3, 27.4)), pulse = 1 + Math.sin((t - 27.4) * 5) * .025 * (t > 27.4);
   lb.style.opacity = prog(t, 26.3, 26.7); lb.style.transform = `scale(${(.3 + .7 * lp2) * pulse})`;
   const rg = $('rings'); if (!rg.children.length) for (let i = 0; i < 5; i++) rg.appendChild(document.createElement('i'));
   [...rg.children].forEach((e, i) => { const ph = (t - 26.8 - i * .55) / 2.6, on = t >= 26.8 && ph >= 0, q = on ? ph % 1 : 0, r = 140 + q * 760;
     e.style.opacity = on ? (1 - q) * .85 * (t < 29.6 ? 1 : 0) : 0; e.style.width = e.style.height = r * 2 + 'px'; e.style.left = 540 - r + 'px'; e.style.top = 560 - r + 'px'; });
   const cta = $('cta'), cp = eob(prog(t, 27.6, 28.2)); cta.style.opacity = clamp(cp * 2); cta.style.transform = `translateY(${(1 - cp) * 80}px) scale(${.8 + .2 * cp + .02 * Math.sin(t * 6) * (t > 28.2)})`;
-  const zp = eio(prog(t, 29.35, 30)); $('stage').style.transform = `scale(${1 + .28 * zp})`;
-  $('flash').style.opacity = clamp((prog(t, 29.65, 29.85) - prog(t, 29.85, 30.0)) * .85) + (t > .78 && t < 1.0 ? (1 - prog(t, .78, 1.0)) * .7 : 0);
+  const zp = eio(prog(t, 29.35, 30)); $('stage').style.transformOrigin = '50% 1485px'; $('stage').style.transform = `scale(${1 + .1 * zp})`;
+  $('flash').style.opacity = clamp((prog(t, 29.65, 29.8) - prog(t, 29.8, 30.0)) * .22) + (t > .78 && t < 1.0 ? (1 - prog(t, .78, 1.0)) * .7 : 0);
   // grain
   const gr = rng(n * 13 + 1), d = gimg.data; for (let i = 0; i < d.length; i += 4) { const v = gr() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } grain.putImageData(gimg, 0, 0);
   return true;

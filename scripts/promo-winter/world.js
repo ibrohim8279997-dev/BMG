@@ -48,7 +48,7 @@ function glowPoints(pos, color, size) {
 /* ---------- city ---------- */
 export function buildCity() {
   const city = new THREE.Group(); city.userData.vz = 'Ташкент'; const r = rng(7);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), SNOW); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; city.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), SNOW); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; city.add(ground);
   const texs = [1, 2, 3, 4].map(facadeTex); const lamps = [];
   const roadMat = std(0x2a313d, { roughness: .6 });
   for (let i = -9; i <= 9; i++) { // avenues with dirty snow
@@ -73,15 +73,37 @@ export function buildCity() {
   city.add(glowPoints(lamps, 0xffb466, 11));
   // sky dome: city glow on the horizon fading to night
   const sc = document.createElement('canvas'); sc.width = 4; sc.height = 256; const sg = sc.getContext('2d'); const gr = sg.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#02040a'); gr.addColorStop(.55, '#0a1430'); gr.addColorStop(.8, '#1c2a52'); gr.addColorStop(.92, '#3a3a5a'); gr.addColorStop(1, '#2a2f44'); sg.fillStyle = gr; sg.fillRect(0, 0, 4, 256);
+  gr.addColorStop(0, '#02040a'); gr.addColorStop(.3, '#0a1430'); gr.addColorStop(.44, '#1c2a52'); gr.addColorStop(.49, '#33355a'); gr.addColorStop(.505, '#262c46'); gr.addColorStop(1, '#262c46'); sg.fillStyle = gr; sg.fillRect(0, 0, 4, 256);
   const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
-  const sky = new THREE.Mesh(new THREE.CylinderGeometry(2600, 2600, 1800, 48, 1, true), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, fog: false }));
-  sky.position.y = 700; city.add(sky);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(2600, 48, 32), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, fog: false }));   // closed dome: no visible edge
+  city.add(sky);
+  // horizon haze: an open ring that takes the fog colour at its base and fades upward, so ground and sky meet without a line
+  const hc = document.createElement('canvas'); hc.width = 4; hc.height = 128; const hg = hc.getContext('2d'); const hgr = hg.createLinearGradient(0, 0, 0, 128);
+  hgr.addColorStop(0, '#000'); hgr.addColorStop(.75, '#888'); hgr.addColorStop(1, '#fff'); hg.fillStyle = hgr; hg.fillRect(0, 0, 4, 128);
+  const haze = new THREE.Mesh(new THREE.CylinderGeometry(2000, 2000, 420, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, alphaMap: new THREE.CanvasTexture(hc), transparent: true, side: THREE.BackSide, depthWrite: false }));
+  haze.position.y = 200; city.add(haze);
+  // long-exposure car light trails on a few avenues (white towards, red away)
+  const trail = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (const i of [-4, -2, -1, 1, 3, 5]) for (const [dx, c] of [[-3, 0xfff1d6], [3, 0xff3a2e]]) {
+    const a = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2400), trail(c, .55)); a.rotation.x = -Math.PI / 2; a.position.set(i * 110 + dx, .3, -300); city.add(a);
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2400), trail(c, .45)); b.rotation.x = -Math.PI / 2; b.rotation.z = Math.PI / 2; b.position.set(0, .3, -300 + (i + .5 | 0) * 110 + dx); city.add(b);
+  }
+  // a cluster of tall towers by the TV tower gives the skyline its rhythm (lit crowns, warm windows)
+  for (let k = 0; k < 9; k++) {
+    const a = .9 + k * .55, rr = 150 + (k % 3) * 70, x = Math.cos(a) * rr, z = -260 + Math.sin(a) * rr * .7, h = 55 + ((k * 37) % 40), w = 18 + (k % 2) * 8;
+    const geo = new THREE.BoxGeometry(w, h, w); const uv = geo.attributes.uv; for (let q = 0; q < uv.count; q++) uv.setXY(q, uv.getX(q) * w / 16, uv.getY(q) * h / 24);
+    const tx = texs[k % 4]; const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x8a94a8, map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: 1.2, roughness: .5, metalness: .4 }));
+    m.position.set(x, h / 2, z); city.add(m);
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(w + .4, 2, w + .4), new THREE.MeshBasicMaterial({ color: k % 3 ? 0x58b8ff : 0xffc27a })); crown.position.set(x, h - 2, z); city.add(crown);
+    const rs = new THREE.Mesh(new THREE.BoxGeometry(w + .8, .8, w + .8), SNOW); rs.position.set(x, h + .4, z); city.add(rs);
+  }
   // TV tower: tripod, shaft, pod, spire with red lights
   const tower = new THREE.Group(); tower.userData.vz = 'Телебашня'; tower.position.set(0, 0, -260);
   const steel = std(0x8d96a6, { metalness: 1, roughness: .45 });
-  for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3, leg = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 110, 12), steel);
-    leg.position.set(Math.cos(a) * 20, 52, Math.sin(a) * 20); leg.rotation.set(Math.sin(a) * .19, 0, -Math.cos(a) * .19); tower.add(leg); }
+  for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3, leg = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 112, 12), steel);   // legs meet the shaft at 100 m and stand on a plinth
+    leg.position.set(Math.cos(a) * 16, 55, Math.sin(a) * 16); leg.rotation.set(-Math.sin(a) * .245, 0, Math.cos(a) * .245); tower.add(leg); }
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(36, 38, 3, 48), std(0x6c7586, { roughness: .8 })); plinth.position.y = 1.5; tower.add(plinth);
+  const pSnow = new THREE.Mesh(new THREE.CylinderGeometry(36.2, 36.2, .4, 48), SNOW); pSnow.position.y = 3.1; tower.add(pSnow);
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.5, 190, 24), steel); shaft.position.y = 175; tower.add(shaft);
   const pod = new THREE.Mesh(new THREE.CylinderGeometry(13, 11, 14, 48), std(0x5d6e8c, { metalness: 1, roughness: .3, emissive: 0x2a4a88, emissiveIntensity: .6 })); pod.position.y = 220; tower.add(pod);
   const podLit = new THREE.Mesh(new THREE.CylinderGeometry(13.2, 13.2, 3, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0x58b8ff })); podLit.position.y = 222; tower.add(podLit);
@@ -105,7 +127,7 @@ export const SITE = new THREE.Vector3(3000, 0, 0);
 function signTex() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
   g.fillStyle = '#c3262e'; g.fillRect(0, 0, 512, 256); g.strokeStyle = '#f4f0e8'; g.lineWidth = 12; g.strokeRect(14, 14, 484, 228);
-  g.fillStyle = '#f7f3ea'; g.font = '900 104px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ДО ВЕСНЫ', 256, 132);
+  g.fillStyle = '#f7f3ea'; g.font = '900 104px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ДО ВЕСНЫ', 256, 132, 430);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 export function buildSite() {
@@ -114,7 +136,7 @@ export function buildSite() {
   // fence of corrugated boards, a little uneven
   const fenceMat = std(0x4a5d78, { metalness: 1, roughness: .55 });
   for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2; if (a > 1.1 && a < 1.5) continue;
-    const p = new THREE.Mesh(new THREE.BoxGeometry(3.9, 2.2 + r() * .1, .06), fenceMat); p.position.set(Math.cos(a) * 28, 1.1, Math.sin(a) * 28); p.rotation.y = -a + Math.PI / 2 + (r() - .5) * .04; p.castShadow = true; p.userData.vz = 'Забор'; s.add(p);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(3.9, 2.2 + r() * .1, .06), fenceMat); p.position.set(Math.cos(a) * 28, 1.1, Math.sin(a) * 28); p.rotation.y = -a + Math.PI / 2 + (r() - .5) * .04; p.castShadow = true; p.userData.vz = 'Забор'; s.add(p); (s.userData.fence ||= []).push(p);
     const cap = new THREE.Mesh(new THREE.BoxGeometry(3.9, .08, .2), SNOW); cap.position.set(p.position.x, 2.25, p.position.z); cap.rotation.y = p.rotation.y; s.add(cap); }
   // tower crane
   const crane = new THREE.Group(); crane.userData.vz = 'Кран'; crane.position.set(-16, 0, -14);
@@ -146,13 +168,13 @@ export function buildSite() {
     const sn = new THREE.Mesh(new THREE.BoxGeometry(1.25, .12, 1.05), SNOW); sn.position.set(p.position.x, .96, p.position.z); sn.rotation.y = p.rotation.y; s.add(sn); }
   // the sign on a post, pivoting at its base (falls at 8.4 s)
   const sign = new THREE.Group(); sign.userData.vz = 'Табличка «ДО ВЕСНЫ»'; sign.position.set(6, 0, 18);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, 2.2, 16), std(0x5b6270, { metalness: 1, roughness: .5 })); post.position.y = 1.1; sign.add(post);
+  for (const px of [-.55, .55]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, 2.1, 16), std(0x5b6270, { metalness: 1, roughness: .5 })); post.position.set(px, 1.05, -.09); post.castShadow = true; sign.add(post); }
   const board = new THREE.Mesh(new RoundedBoxGeometry(1.6, .8, .05, 2, .015), [std(0xc3262e), std(0xc3262e), std(0xc3262e), std(0xc3262e), new THREE.MeshStandardMaterial({ map: signTex(), roughness: .6 }), std(0x8e1d23)]);
   board.position.y = 2.0; board.castShadow = true; sign.add(board);
   const bsn = new THREE.Mesh(new THREE.BoxGeometry(1.62, .06, .1), SNOW); bsn.position.y = 2.43; sign.add(bsn);
   s.add(sign); s.userData.sign = sign;
   // man in a puffer jacket, waving "later"
-  const man = new THREE.Group(); man.userData.vz = 'Человек в куртке'; man.position.set(2.6, 0, 16.4); man.rotation.y = .5;
+  const man = new THREE.Group(); man.userData.vz = 'Человек в куртке'; man.position.set(7.7, 0, 17.4); man.rotation.y = -.35;   // stands by the sign, in the close shot, facing us
   const jacket = std(0x1d2f4d, { roughness: .7 }), pants = std(0x1a1d24), skin = std(0xb8896b), hat = std(0x8a2a2f);
   const legL = new THREE.Mesh(new THREE.CapsuleGeometry(.11, .7, 6, 12), pants); legL.position.set(-.13, .48, 0); man.add(legL);
   const legR = legL.clone(); legR.position.x = .13; man.add(legR);
@@ -164,9 +186,11 @@ export function buildSite() {
   const hand = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), skin); hand.position.y = .62; armR.add(hand); man.add(armR);
   man.traverse(o => { if (o.isMesh) o.castShadow = true; }); man.userData.armR = armR; s.add(man); s.userData.man = man;
   // footprints leading to the man
-  for (let i = 0; i < 16; i++) { const f = new THREE.Mesh(new THREE.CircleGeometry(.12, 16), std(0xb7c3d6)); f.rotation.x = -Math.PI / 2; f.position.set(2.6 - i * .45 + (i % 2) * .18, .02, 16.4 + i * .5); s.add(f); }
+  for (let i = 0; i < 16; i++) { const f = new THREE.Mesh(new THREE.CircleGeometry(.12, 16), std(0xb7c3d6)); f.rotation.x = -Math.PI / 2; f.position.set(7.7 + i * .45 + (i % 2) * .18, .02, 17.4 - i * .4); s.add(f); (s.userData.fence ||= []).push(f); }
   // warm glow ring for the house moment (snow "melts" around it)
-  const warm = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshBasicMaterial({ color: 0xffa64d, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const wc = document.createElement('canvas'); wc.width = wc.height = 128; const wg = wc.getContext('2d'); const wr = wg.createRadialGradient(64, 64, 0, 64, 64, 64);
+  wr.addColorStop(0, '#fff'); wr.addColorStop(.45, '#999'); wr.addColorStop(1, '#000'); wg.fillStyle = wr; wg.fillRect(0, 0, 128, 128);
+  const warm = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshBasicMaterial({ color: 0xffa64d, alphaMap: new THREE.CanvasTexture(wc), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   warm.rotation.x = -Math.PI / 2; warm.position.set(18, .04, 16); s.add(warm); s.userData.warm = warm;
   return s;
 }
@@ -179,5 +203,7 @@ export function updateSite(s, t) {
   const arm = s.userData.man.userData.armR; const w = prog(t, 5.6, 6.0) * (1 - prog(t, 8.0, 8.3));
   arm.rotation.z = -(.2 + 2.4 * eo3(w)) + Math.sin((t - 5.6) * 9) * .45 * w;   // dismissive wave
   arm.rotation.x = .2 * w;
+  const late = t >= 12.9;                           // once the house stands: no fence through it, the man has gone home
+  s.userData.fence.forEach(p => { p.visible = !late; }); s.userData.man.visible = !late;
   const crane = s.userData.crane; crane.userData.hook.position.x = 20 + Math.sin(t * .8) * .25;
 }

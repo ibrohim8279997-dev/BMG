@@ -65,12 +65,29 @@ export function updateHouse(g, t, t0, glow = 0) {
 }
 
 /* ---------- Materials ---------- */
+let _aer, _bag;
+function aeratedTex() {                               // gas block: fine pores in warm grey-white
+  if (_aer) return _aer; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const r = rng(5);
+  g.fillStyle = '#e4e2dc'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { const x = r() * 256, y = r() * 256, s = .6 + r() * 2.2; g.fillStyle = `rgba(${90 + r() * 40},${90 + r() * 40},${95 + r() * 40},${.25 + r() * .45})`; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); }
+  _aer = new THREE.CanvasTexture(c); _aer.colorSpace = THREE.SRGBColorSpace; return _aer;
+}
+function bagTex() {                                   // cement bag: kraft paper, blue band, label
+  if (_bag) return _bag; const c = document.createElement('canvas'); c.width = 256; c.height = 384; const g = c.getContext('2d'); const r = rng(9);
+  g.fillStyle = '#d9c7a3'; g.fillRect(0, 0, 256, 384); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(120,95,60,${r() * .12})`; g.fillRect(r() * 256, r() * 384, 1 + r() * 3, 1); }
+  g.fillStyle = '#0a47e8'; g.fillRect(0, 130, 256, 120); g.fillStyle = '#fff'; g.font = '900 46px Inter, sans-serif'; g.textAlign = 'center'; g.fillText('ЦЕМЕНТ', 128, 185, 230); g.font = '800 40px Inter, sans-serif'; g.fillText('М500', 128, 232);
+  g.fillStyle = '#0a2a8a'; g.font = '900 34px Inter, sans-serif'; g.fillText('BMG', 128, 320);
+  _bag = new THREE.CanvasTexture(c); _bag.colorSpace = THREE.SRGBColorSpace; return _bag;
+}
 export function buildMaterial(kind) {
   const g = new THREE.Group();
-  if (kind === 'block') { g.add(piece(new THREE.BoxGeometry(.95, .48, .5), 0xa9bedf, 0xffffff, 0x1b2a4a)); }
+  if (kind === 'block') {                             // a small stack of four gas blocks with pores and mortar gaps
+    const m = new THREE.MeshStandardMaterial({ map: aeratedTex(), color: 0xffffff, roughness: .95, emissive: 0x1b2a4a, emissiveIntensity: .35, transparent: true });
+    for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(.46, .23, .5), m); b.position.set((i % 2 - .5) * .48, (Math.floor(i / 2) - .5) * .245, 0); g.add(b); }
+  }
   if (kind === 'cement') {
-    g.add(piece(new THREE.BoxGeometry(.6, .9, .34), 0xe6eefb, 0xffffff, 0x223356));
-    const band = new THREE.Mesh(new THREE.BoxGeometry(.62, .26, .36), mat(0x0a47e8, 0x0a2ea0)); band.position.y = .05; g.add(band);
+    const bag = new THREE.Mesh(new THREE.CapsuleGeometry(.24, .5, 8, 24), new THREE.MeshStandardMaterial({ map: bagTex(), roughness: .85, emissive: 0x2a2010, emissiveIntensity: .4, transparent: true }));
+    bag.scale.set(1.25, 1, .62); g.add(bag);
   }
   if (kind === 'rebar') {
     const cyl = new THREE.CylinderGeometry(.04, .04, 1.35, 10);
@@ -90,21 +107,40 @@ export function buildMaterial(kind) {
 }
 export function setGroupOpacity(g, o) { g.traverse(c => { if (c.material) c.material.opacity = o; }); }
 
-/* ---------- Basket ---------- */
+/* ---------- Basket: a real shopping basket in brand blue (slats, rims, handle with grip, BMG plate, frosted lid) ---------- */
+function plateTex() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 256, 128); gr.addColorStop(0, '#0a3fd8'); gr.addColorStop(1, '#35bdff'); g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+  g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(6, 6, 244, 116);
+  [[34, 70, 30], [52, 56, 44], [70, 42, 58]].forEach(([x, y, h]) => { g.fillStyle = '#bfeaff'; g.fillRect(x, y, 12, h); });
+  g.fillStyle = '#fff'; g.font = '900 64px Inter, sans-serif'; g.textBaseline = 'middle'; g.fillText('BMG', 98, 68, 140);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 export function buildBasket() {
   const g = new THREE.Group(); const body = new THREE.Group(); g.add(body);
   const R1 = 1.05, R0 = .74, H = .9;
-  const shell = new THREE.Mesh(new THREE.CylinderGeometry(R1, R0, H, 40, 1, true), new THREE.MeshStandardMaterial({ color: 0x0a2c7a, emissive: 0x0a2a8a, metalness: .5, roughness: .35, transparent: true, opacity: .55, side: THREE.DoubleSide }));
-  body.add(shell);
-  const bottom = new THREE.Mesh(new THREE.CircleGeometry(R0, 40), new THREE.MeshStandardMaterial({ color: 0x082060, emissive: 0x0a2a8a, side: THREE.DoubleSide })); bottom.rotation.x = Math.PI / 2; bottom.position.y = -H / 2; body.add(bottom);
-  const pts = []; const N = 28;
-  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * R1, H / 2, Math.sin(a) * R1), new THREE.Vector3(Math.cos(a) * R0, -H / 2, Math.sin(a) * R0)); }
-  for (const f of [0, .33, .66, 1]) { const r = lerp(R0, R1, f), y = lerp(-H / 2, H / 2, f); for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2, b = (i + 1) / 64 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), new THREE.Vector3(Math.cos(b) * r, y, Math.sin(b) * r)); } }
-  body.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x4cc4ff })));
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(R1, .055, 12, 48, Math.PI), new THREE.MeshStandardMaterial({ color: 0x1b6bff, emissive: 0x1b6bff, emissiveIntensity: 1.2 })); handle.position.y = H / 2; body.add(handle);
-  const lid = new THREE.Mesh(new THREE.CircleGeometry(R1 + .02, 48), new THREE.MeshStandardMaterial({ color: 0x1457ff, emissive: 0x0a3fd8, metalness: .6, roughness: .3, transparent: true, opacity: .92, side: THREE.DoubleSide }));
-  lid.rotation.x = -Math.PI / 2; lid.position.y = H / 2; g.add(lid);
-  const lidEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(R1 + .02, R1 + .02, .02, 48)), new THREE.LineBasicMaterial({ color: 0xbfeaff })); lidEdge.position.y = H / 2; lid.userData.edge = lidEdge; g.add(lidEdge);
+  const blue = new THREE.MeshPhysicalMaterial({ color: 0x0b3fb8, metalness: .15, roughness: .32, clearcoat: 1, clearcoatRoughness: .12, emissive: 0x041a5a });
+  const metal = new THREE.MeshStandardMaterial({ color: 0xcfe4ff, metalness: 1, roughness: .28 });
+  const bottom = new THREE.Mesh(new THREE.CylinderGeometry(R0, R0 - .03, .06, 48), blue); bottom.position.y = -H / 2; body.add(bottom);
+  const N = 26, slatLen = Math.hypot(H, R1 - R0), tilt = Math.atan2(R1 - R0, H);
+  for (let i = 0; i < N; i++) {                       // slats lean outward like a real basket wall
+    const a = i / N * Math.PI * 2, r = (R0 + R1) / 2;
+    const sl = new THREE.Mesh(new THREE.BoxGeometry(.075, slatLen, .035), blue);
+    sl.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); sl.rotation.y = -a + Math.PI / 2; sl.rotateX(tilt); body.add(sl);
+  }
+  for (const [f, th] of [[0, .035], [.5, .03], [1, .06]]) {  // bottom, middle and top rims
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(lerp(R0, R1, f), th, 12, 72), f === 1 ? metal : blue);
+    rim.rotation.x = Math.PI / 2; rim.position.y = lerp(-H / 2, H / 2, f); body.add(rim);
+  }
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(.62, .31), new THREE.MeshStandardMaterial({ map: plateTex(), roughness: .35, emissive: 0xffffff, emissiveMap: plateTex(), emissiveIntensity: .35 }));
+  plate.position.set(0, .05, (R0 + R1) / 2 + .04); plate.rotation.x = tilt; body.add(plate);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(R1, .045, 14, 64, Math.PI), metal); handle.position.y = H / 2; body.add(handle);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(.075, .075, .55, 20), new THREE.MeshStandardMaterial({ color: 0x1b6bff, roughness: .6, emissive: 0x0a2a8a }));
+  grip.rotation.z = Math.PI / 2; grip.position.y = H / 2 + R1; body.add(grip);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(R1 + .03, R1 + .03, .05, 64), new THREE.MeshPhysicalMaterial({ color: 0x8fd4ff, metalness: .1, roughness: .18, clearcoat: 1, transparent: true, opacity: .55, emissive: 0x0a3fd8, emissiveIntensity: .5 }));
+  lid.position.y = H / 2; g.add(lid);
+  const lidEdge = new THREE.Mesh(new THREE.TorusGeometry(R1 + .04, .03, 10, 72), new THREE.MeshStandardMaterial({ color: 0xbfeaff, emissive: 0x35bdff, emissiveIntensity: 1.4 }));
+  lidEdge.rotation.x = Math.PI / 2; lidEdge.position.y = H / 2; g.add(lidEdge);
   g.userData = { body, lid, lidEdge, handle, H };
   return g;
 }

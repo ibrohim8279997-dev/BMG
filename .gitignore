@@ -16,3 +16,4 @@ frontend/.env
 .last-deploy
 .next.bak/
 .render-cache/
+scripts/promo-winter/версии/

@@ -73,4 +73,5 @@ html, body { width: 1080px; height: 1920px; background: #000; overflow: hidden; 
 .ic i svg { width: 62px; height: 62px; }
 .ic b { font-weight: 900; font-size: 52px; letter-spacing: .01em; white-space: nowrap; }
 #hp { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 540px 1020px; }
-.hpi { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 540px 1020px; -webkit-mask-image: radial-gradient(ellipse 56% 29% at 50% 52%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 56% 29% at 50% 52%, #000 55%, transparent 100%); }
+.hpi { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 540px 1020px; -webkit-mask-image: radial-gradient(ellipse 60% 31% at 50% 52%, #000 25%, transparent 100%); mask-image: radial-gradient(ellipse 60% 31% at 50% 52%, #000 25%, transparent 100%); }
+.hpg { mix-blend-mode: screen; filter: sepia(.6) contrast(3.4) brightness(.8) saturate(2.4) blur(18px); }

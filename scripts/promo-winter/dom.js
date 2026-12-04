@@ -38,7 +38,7 @@ export function updateSub(t) {
   const [a, b, text] = SUBS[i];
   if (lastSub !== i) { sub.innerHTML = text.split(' ').map(w => `<span class="w${/^[А-ЯЁA-Z]{3,}[!?.,—:…]*$/.test(w) ? ' em' : ''}">${w}</span>`).join(''); lastSub = i; }
   const ws = sub.children, n = ws.length;
-  for (let k = 0; k < n; k++) { const p = clamp((t - (a + (b - a) * .7 * k / n)) / .16); ws[k].style.opacity = p; ws[k].style.transform = `translateY(${(1 - eob(p)) * 24}px) scale(${.8 + .2 * eob(p)})`; }
+  for (let k = 0; k < n; k++) { const p = clamp((t - (a + (b - a) * .7 * k / n)) / .16); ws[k].style.display = p > 0 ? 'inline-block' : 'none'; ws[k].style.opacity = p; ws[k].style.transform = `translateY(${(1 - eob(p)) * 24}px) scale(${.8 + .2 * eob(p)})`; }
 }
 
 /* ---------- phone (10.0 - 14.2) ---------- */
