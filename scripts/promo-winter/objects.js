@@ -148,7 +148,9 @@ export function buildBasket() {
 /* ---------- Orbit particles ---------- */
 export function buildParticles(n = 90) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x7fd6ff, size: .09, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const dc = document.createElement('canvas'); dc.width = dc.height = 64; const dg = dc.getContext('2d'); const rg = dg.createRadialGradient(32, 32, 0, 32, 32, 32);
+  rg.addColorStop(0, '#fff'); rg.addColorStop(.3, 'rgba(160,220,255,.9)'); rg.addColorStop(1, 'rgba(0,120,255,0)'); dg.fillStyle = rg; dg.fillRect(0, 0, 64, 64);
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(dc), color: 0x7fd6ff, size: .16, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
   const r = rng(11); pts.userData.seeds = Array.from({ length: n }, () => ({ a: r() * 6.28, rad: 1.5 + r() * 1.4, y: (r() - .5) * 2.4, sp: .6 + r() * 1.4 }));
   return pts;
 }

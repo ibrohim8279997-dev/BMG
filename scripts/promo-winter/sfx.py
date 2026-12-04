@@ -28,28 +28,29 @@ add('gust', 3.4, .45, -.3, dur=2.4, fade=.8); add('gust', 8.5, .4, .3, off=2, du
 add('gust', 0.0, .5, fade=.5, dur=2.0); add('whdeep', 0.2, .3); add('swish', .7, .45, off=.0, dur=1.2); add('chime', .95, .35, -.2, dur=4.5, fade=1.5)
 add('swosh', 3.85, .7); add('whdeep', 3.9, .55, r=.85)          # flake over the lens -> whip cut
 # 4-10 site: crane beeping far away, the man's steps in the snow, the sign falls
-add('crunch', 4.9, .4, -.2, dur=3.2, fade=.4)
-add('swish', 8.15, .3, .3, off=1.5, dur=.6)                       # air as the sign tips
-add('thud', 8.4, 1.0, r=.75); add('drop', 8.42, .5, r=.6); add('crunch1', 8.55, .4, r=.8)
+add('clanks', 4.15, .12, -.4, off=.6, dur=1.3, r=.6, fade=.5)   # far crane creaks in the wind
+add('whdeep', 4.9, .3, r=1.2)                                   # tilt down from the crane
+add('crunch', 5.4, .4, -.2, dur=2.7, fade=.4)
+add('swish', 8.4, .3, .3, off=1.5, dur=.7); add('thud', 9.22, 1.0, r=.75); add('drop', 9.24, .5, r=.6); add('crunch1', 9.3, .4, r=.8)
 add('whdeep', 8.75, .45, r=.9)                                    # pull-back
-add('swipe', 9.25, .35, .2)            # flake lands on the phone, screen wakes
+add('swipe', 9.7, .35, .2)            # flake lands on the phone, screen wakes
 # 10-13 phone: typing, press, rows, materials fly out
-for k, T in enumerate([10.5, 10.63, 10.84, 10.97, 11.2]): add('click', T, .22 + .06 * (k % 2), .1, dur=.08, r=.95 + .07 * k)
+for k, T in enumerate([10.7, 11.0]): add('click', T, .3, .1, dur=.08, r=.95 + .1 * k)
 add('click', 11.36, .7)
-for i, T in enumerate([11.9, 12.2, 12.5, 12.8]): add(('swosh', 'swipe', 'swosh', 'swish')[i], T, (.8, .6, .7, .5)[i], (-.6, .6, -.4, .4)[i], r=(.9, 1.1, .8, 1.2)[i], dur=.6)
+for i, T in enumerate([11.45, 11.75, 12.05, 12.35]): add(('swosh', 'swipe', 'swosh', 'swish')[i], T, (.8, .6, .7, .5)[i], (-.6, .6, -.4, .4)[i], r=(.9, 1.1, .8, 1.2)[i], dur=.6)
 # 13-20 house assembles: heavy blocks land, metal, then the windows light up warm
-for i, T in enumerate([12.95, 13.75, 14.55, 15.35]): add('drop', T, (.8, .6, .9, .7)[i], (i % 2 - .5) * .3, r=(.7, .8, .62, .75)[i])
-add('thud', 12.97, .45, r=.8); add('thud', 14.57, .5, r=.7)
+for i, T in enumerate([13.18, 13.98, 14.78, 15.58]): add('drop', T, (.8, .6, .9, .7)[i], (i % 2 - .5) * .3, r=(.7, .8, .62, .75)[i])
+add('thud', 13.2, .45, r=.8); add('thud', 14.8, .5, r=.7)
 add('clanks', 13.9, .18, .3, off=.1, dur=1.4, fade=.4); add('clanks', 15.4, .15, -.3, off=2.0, dur=1.0, fade=.4)
 add('ding', 16.38, 1.0); add('chime', 16.9, .3, .2, off=2, dur=4, fade=1.5)
-add('fire', 16.6, .22, -.2, dur=9.0, fade=1.5); add('crunch1', 18.6, .25, .3)
+add('crunch1', 18.6, .25, .3)
 add('whdeep', 19.55, .7, r=1.1)                                  # tilt up to the sky
 # 20-26 benefits, basket, Click
-for i in range(3): add('swipe', 20.2 + i, .8, (-.4, .4, -.4)[i]); add('click', 20.5 + i, .55, dur=.1)
-for i in range(4): add('drop', 23.2 + i * .14, .55, (i - 1.5) * .2, r=1.3)
+for i in range(3): add('swipe', 20.0 + i, .8, (-.4, .4, -.4)[i]); add('click', 20.3 + i, .7, dur=.1)
+for i in range(4): add('drop', 23.8 + i * .14, .55, (i - 1.5) * .2, r=1.3)
 add('thud', 23.9, .5, off=.4, dur=.7); add('swish', 24.25, .7, off=.2, dur=1.4); add('click', 24.5, .7); add('ding', 24.62, .5, r=1.2)
 # 26-30 finale: whip, logo, rings, CTA, final zoom with snow crunch
-add('whdeep', 25.85, .6); add('chime', 26.3, .45, off=4.5, dur=3.2, fade=1.5)
+add('whdeep', 25.85, .6); add('swosh', 25.93, .7, r=.8); add('chime', 26.3, .45, off=4.5, dur=3.2, fade=1.5)
 add('swipe', 27.6, .45); add('click', 28.25, .55)
 add('swish', 29.05, .8, off=.0, dur=.9); add('crunch1', 29.4, 1.0, r=.9)
 x = np.stack([L, R], 1); x /= max(1e-9, np.abs(x).max()) / .9

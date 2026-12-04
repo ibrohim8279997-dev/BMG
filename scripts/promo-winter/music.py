@@ -62,6 +62,9 @@ for m in CH[0] + [65 + 12]: add(rhodes(m, 3.0), 29.62, 1.4)
 add(k808(29 + 12, 2.0), 29.62, 1.0); add(kick(), 29.62, 1.0)
 v = vinyl(); L += v; R += v
 x = np.stack([L, R], 1); x = np.tanh(x * 1.6); x /= np.abs(x).max() / .85
-t = np.arange(N) / SR; x *= np.minimum(1, t / .4)[:, None] * np.minimum(1, (DUR - t) / .25)[:, None]
+t = np.arange(N) / SR
+duck = np.ones(N)                                 # make room for the key effects: warm ding, basket thud, final crunch
+for a, b, d in [(16.3, 17.0, .5), (20.25, 20.5, .6), (21.25, 21.5, .6), (22.25, 22.5, .6), (23.75, 24.25, .55), (29.35, 29.6, .35)]: duck = np.minimum(duck, 1 - (1 - d) * np.clip(np.minimum((t - a) / .05, (b - t) / .15), 0, 1))
+x *= duck[:, None]; x *= np.minimum(1, t / .4)[:, None] * np.minimum(1, (DUR - t) / .25)[:, None]
 with wave.open(sys.argv[1] if len(sys.argv) > 1 else 'music.wav', 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype('<i2').tobytes())

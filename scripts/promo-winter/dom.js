@@ -51,12 +51,13 @@ phone.innerHTML = `<div class="ph"><div class="notch"></div><div class="bar"><sp
 <div class="screenflash" id="sfl"></div></div>`;
 const typed = (s, a, b, t) => s.slice(0, Math.floor(prog(t, a, b) * (s.length + 1)));
 export function updatePhone(t) {
-  const vis = t >= 9.9 && t < 13.3; phone.style.display = vis ? 'block' : 'none'; if (!vis) return;
+  const vis = t >= 9.9 && t < 13.3; phone.style.display = vis ? 'block' : 'none'; $('pglow').style.display = phone.style.display; if (!vis) return;
   const pin = eo5(prog(t, 9.9, 10.6)), pout = eio(prog(t, 12.6, 13.2));
   phone.style.opacity = pin * (1 - pout);
-  phone.style.transform = `translateY(${(1 - pin) * 600 - pout * 380}px) rotateX(${(1 - pin) * 35}deg) rotateZ(${(1 - pin) * -8}deg) scale(${(1 - pout * .5)})`;
+  phone.style.transform = `translateY(${(1 - pin) * 600 - pout * 380 + 50}px) rotateX(${(1 - pin) * 35}deg) rotateZ(${(1 - pin) * -8}deg) scale(${(1.12 + .12 * eio(prog(t, 10.6, 12.6))) * (1 - pout * .5)})`;   // slow push-in
+  const gl = $('pglow'); gl.style.opacity = pin * (1 - pout) * (.8 + .2 * Math.sin(t * 5)) + .5 * prog(t, 11.36, 11.42) * (1 - prog(t, 11.42, 11.9)); gl.style.transform = `scale(${1 + .15 * prog(t, 11.36, 11.9)})`;   // the screen lights the snow, flares on the press
   $('sfl').style.opacity = clamp(1 - prog(t, 10.25, 10.9)) * prog(t, 10.15, 10.25);
-  $('f1').textContent = typed('Дом 160 м²', 10.45, 10.95, t); $('f2').textContent = typed('Зима ❄', 10.95, 11.3, t);
+  $('f1').textContent = typed('Дом 160 м²', 10.45, 10.95, t); $('f2').textContent = typed('❄ Зима', 10.95, 11.3, t);
   const press = prog(t, 11.35, 11.45) * (1 - prog(t, 11.45, 11.65)); $('btn').style.transform = `scale(${1 - .06 * press})`;
   [...$('res').querySelectorAll('.row')].forEach((r, i) => { const p = eob(prog(t, 11.6 + i * .22, 11.95 + i * .22)); r.style.opacity = clamp(p * 2); r.style.transform = `translateX(${(1 - p) * 30}px)`; });
   $('res').style.opacity = prog(t, 11.5, 11.7);
@@ -72,8 +73,8 @@ const ICON_SVG = {
 const ICONS = [['down', 'ЦЕНЫ НИЖЕ'], ['truck', 'ДОСТАВКА БЫСТРЕЕ'], ['house', 'К ВЕСНЕ — УЖЕ ДОМ']];
 icons.innerHTML = ICONS.map(([k, txt], i) => `<div class="ic" id="ic${i}"><i>${ICON_SVG[k]}</i><b>${txt}</b></div>`).join('');
 export function updateIcons(t) {
-  const on = t >= 20.0 && t < 23.6; icons.style.display = on ? 'block' : 'none'; if (!on) return;
-  ICONS.forEach((_, i) => { const st = 20.25 + i * 1.0, p = eob(prog(t, st, st + .45)), out = eio(prog(t, 22.9 + i * .08, 23.35 + i * .08)); const e = $('ic' + i);
+  const on = t >= 20.0 && t < 23.35; icons.style.display = on ? 'block' : 'none'; if (!on) return;
+  ICONS.forEach((_, i) => { const st = 20.05 + i * 1.0, p = eob(prog(t, st, st + .45)), out = eio(prog(t, 22.8 + i * .05, 23.2 + i * .05)); const e = $('ic' + i);
     e.style.opacity = clamp(p * 2) * (1 - out); e.style.transform = `translate(${(1 - p) * (i % 2 ? 300 : -300)}px, ${out * -200}px) scale(${.6 + .4 * p})`;
     e.style.boxShadow = `0 0 ${30 + 60 * Math.max(0, 1 - Math.abs(t - st - .3) * 2)}px rgba(0,140,255,.85)`; });
 }

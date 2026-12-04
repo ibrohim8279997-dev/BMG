@@ -11,7 +11,7 @@ SR = 44100; N = int(SR * 30)
 voice = PiperVoice.load(os.path.join(VOICES, 'ru_RU-ruslan-medium.onnx')); VSR = voice.config.sample_rate
 # (spoken text, subtitle text, start, end, length_scale, gain_dB, variability). CAPS in subtitles = emphasised word.
 P = [
- ('Ооооо...', 'Ооо...', .3, 1.4, 2.5, -1.0, 1.0),                                   # warm wonder
+ ('Ооооо...', 'Ооо...', .82, 1.42, 2.5, -1.0, 1.0),                                   # warm wonder
  ('В Ташкенте выпал первый снег!', 'В Ташкенте выпал ПЕРВЫЙ СНЕГ!', 1.45, 3.8, .95, 2.5, 1.0),
  ('А многие думают... стройка — до весны.', 'А многие думают... «стройка — до весны»', 4.35, 6.9, 1.02, -1.0, .8),
  ('И откладывают...', 'И откладывают...', 7.05, 8.6, 1.2, -3.0, .7),                # sad, falling

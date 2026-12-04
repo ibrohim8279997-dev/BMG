@@ -135,9 +135,10 @@ export function buildSite() {
   const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64), SNOW); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.vz = 'Снег'; s.add(ground);
   // fence of corrugated boards, a little uneven
   const fenceMat = std(0x4a5d78, { metalness: 1, roughness: .55 });
-  for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2; if (a > 1.1 && a < 1.5) continue;
-    const p = new THREE.Mesh(new THREE.BoxGeometry(3.9, 2.2 + r() * .1, .06), fenceMat); p.position.set(Math.cos(a) * 28, 1.1, Math.sin(a) * 28); p.rotation.y = -a + Math.PI / 2 + (r() - .5) * .04; p.castShadow = true; p.userData.vz = 'Забор'; s.add(p); (s.userData.fence ||= []).push(p);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(3.9, .08, .2), SNOW); cap.position.set(p.position.x, 2.25, p.position.z); cap.rotation.y = p.rotation.y; s.add(cap); }
+  for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2; if ((a > 1.1 && a < 1.5) || i % 9 === 4 || i % 13 === 7) continue;   // gaps: missing boards
+    const rr = 28 + (r() - .5) * .9, lean = (r() - .5) * .09;
+    const p = new THREE.Mesh(new THREE.BoxGeometry(3.9, 2.2 + r() * .1, .06), fenceMat); p.position.set(Math.cos(a) * rr, 1.1, Math.sin(a) * rr); p.rotation.set(lean, -a + Math.PI / 2 + (r() - .5) * .12, (r() - .5) * .03); p.castShadow = true; p.userData.vz = 'Забор'; s.add(p); (s.userData.fence ||= []).push(p);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(3.9, .08, .2), SNOW); cap.position.set(p.position.x, 2.25, p.position.z); cap.rotation.copy(p.rotation); s.add(cap); }
   // tower crane
   const crane = new THREE.Group(); crane.userData.vz = 'Кран'; crane.position.set(-16, 0, -14);
   const yel = std(0xd9a21b, { metalness: 1, roughness: .5 });
@@ -184,6 +185,16 @@ export function buildSite() {
   const armL = new THREE.Group(); armL.position.set(-.3, 1.45, 0); const al = new THREE.Mesh(new THREE.CapsuleGeometry(.08, .5, 6, 12), jacket); al.position.y = -.3; armL.add(al); armL.rotation.z = -.15; man.add(armL);
   const armR = new THREE.Group(); armR.position.set(.3, 1.45, 0); const ar = new THREE.Mesh(new THREE.CapsuleGeometry(.08, .5, 6, 12), jacket); ar.position.y = .3; armR.add(ar);
   const hand = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), skin); hand.position.y = .62; armR.add(hand); man.add(armR);
+  const boot = std(0x2b2018, { roughness: .8 }), knit = std(0xd9c9a3, { roughness: .95 });
+  for (const bx of [-.13, .13]) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(.12, .12, 6, 12), boot); b.rotation.x = Math.PI / 2; b.position.set(bx, .1, .05); man.add(b); }
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(.13, .05, 10, 24), hat); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.56; man.add(scarf);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(.09, .32, .03), hat); tail.position.set(.08, 1.4, .2); tail.rotation.z = .15; man.add(tail);
+  const hood = new THREE.Mesh(new THREE.TorusGeometry(.2, .07, 10, 24, Math.PI * 1.2), std(0x7a6a55, { roughness: 1 })); hood.position.set(0, 1.62, -.12); hood.rotation.set(Math.PI / 2 + .4, 0, -Math.PI * .1); man.add(hood);
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(.055, 16, 12), knit); pom.position.y = 1.89; man.add(pom);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(.145, .145, .05, 32), knit); band.position.y = 1.76; man.add(band);
+  hand.material = hat; const mL = new THREE.Mesh(new THREE.SphereGeometry(.075, 16, 12), hat); mL.position.y = -.62; armL.add(mL);
+  const zip = new THREE.Mesh(new THREE.BoxGeometry(.015, .55, .01), std(0x9aa3b0, { metalness: 1, roughness: .3 })); zip.position.set(0, 1.2, .22); man.add(zip);
+  for (const y of [1.0, 1.2, 1.4]) { const q = new THREE.Mesh(new THREE.TorusGeometry(.265, .012, 6, 32), jacket); q.rotation.x = Math.PI / 2; q.scale.set(1, .8, 1); q.position.y = y; man.add(q); }
   man.traverse(o => { if (o.isMesh) o.castShadow = true; }); man.userData.armR = armR; s.add(man); s.userData.man = man;
   // footprints leading to the man
   for (let i = 0; i < 16; i++) { const f = new THREE.Mesh(new THREE.CircleGeometry(.12, 16), std(0xb7c3d6)); f.rotation.x = -Math.PI / 2; f.position.set(7.7 + i * .45 + (i % 2) * .18, .02, 17.4 - i * .4); s.add(f); (s.userData.fence ||= []).push(f); }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clamp, prog, lerp, eo3, eo5, eob, eio, rng } from './util.js';
 import { buildCity, buildSite, updateSite, SITE } from './world.js';
-import { buildSnow, updateSnow, drawForeground } from './snow.js';
+import { buildSnow, updateSnow, drawForeground, drawPuffs } from './snow.js';
 import { buildMaterial, setGroupOpacity, buildBasket, buildParticles, updateParticles } from './objects.js';
 import { updateHP, platesReady } from './hp.js';
 import { logoSvg, updateHead, updateSub, setSubs, updatePhone, updateIcons, updatePay } from './dom.js';
@@ -30,7 +30,7 @@ fx.add(new THREE.AmbientLight(0x7f9bff, .9)); const fdl = new THREE.DirectionalL
 const fp1 = new THREE.PointLight(0x00A3FF, 70, 0, 2); fp1.position.set(-3.5, 2.5, 3.5); fx.add(fp1);
 const fp2 = new THREE.PointLight(0xffa64d, 0, 0, 2); fp2.position.set(0, 0, 2); fx.add(fp2);
 const KINDS = ['block', 'cement', 'insul', 'roof'], mats = KINDS.map(k => { const g = buildMaterial(k); fx.add(g); return g; });
-const TARGET = [[150, 1400], [930, 1410], [150, 1180], [930, 1190]], FLY = [11.9, 12.2, 12.5, 12.8];
+const TARGET = [[150, 1400], [930, 1410], [150, 1180], [930, 1190]], FLY = [11.45, 11.75, 12.05, 12.35], ABS = [12.9, 13.7, 14.5, 15.3];   // each material dives into the house as its stage drops in
 const basketPivot = new THREE.Group(), basket = buildBasket(); basketPivot.add(basket); basketPivot.rotation.x = .42; fx.add(basketPivot);
 const parts = buildParticles(); fx.add(parts);
 const ray = new THREE.Raycaster();
@@ -44,7 +44,7 @@ const fg = $('fg').getContext('2d'), grain = $('grain').getContext('2d'), gimg =
 const V = (x, y, z) => new THREE.Vector3(x, y, z), S = (x, y, z) => V(x, y, z).add(SITE);
 const cityPos = new THREE.CatmullRomCurve3([V(-170, 175, 640), V(-90, 135, 340), V(10, 112, 90), V(70, 104, -70)]);
 const cityLook = new THREE.CatmullRomCurve3([V(0, 205, -260), V(0, 200, -260), V(10, 190, -260), V(40, 170, -320)]);
-const sitePos = new THREE.CatmullRomCurve3([S(-14, 36, 50), S(-4, 18, 40), S(2.0, 6, 32), S(3.6, 2.1, 26.6)]);
+const sitePos = new THREE.CatmullRomCurve3([S(-11, 13, 47), S(-4, 8.5, 39), S(2.0, 4.2, 32), S(3.6, 2.1, 26.6)]);
 const AZ0 = .7, POL = 1.2, DIST = 40;
 const orbit = (az, d = DIST) => PLOT.clone().add(V(Math.sin(POL) * Math.sin(az), Math.cos(POL), Math.sin(POL) * Math.cos(az)).multiplyScalar(d));
 const FRAME3 = orbit(AZ0);
@@ -57,7 +57,7 @@ function placeCamera(t, az) {
   if (t < 4) {
     const p = eio(prog(t, 0, 4.1)); pos = cityPos.getPointAt(p); look = cityLook.getPointAt(p); mm = lerp(26, 32, p); roll = Math.sin(p * Math.PI) * -.09;
   } else if (t < 8.7) {
-    const p = eo3(prog(t, 4, 8.2)); pos = sitePos.getPointAt(p); look = S(6, lerp(1, 1.7, p), 18); mm = lerp(30, 50, p); roll = (1 - p) * .06;
+    const p = eo3(prog(t, 4, 8.2)); pos = sitePos.getPointAt(p); look = S(-16, 30, -14).lerp(S(6, lerp(1, 1.7, p), 18), eio(prog(t, 4.45, 5.9)));   // opens on the lone crane, tilts down to the sign mm = lerp(30, 40, p); roll = (1 - p) * .06;
   } else if (t < 20) {
     const p = eio(prog(t, 8.7, 10.4)); const from = sitePos.getPointAt(1);
     pos = from.clone().lerp(FRAME3, p); look = S(6, 1.7, 18).lerp(PLOT, eio(prog(t, 8.9, 10.2))); mm = lerp(50, 35, p);
@@ -93,17 +93,19 @@ export function renderFrame(n) {
 
   // ---- fx: flying materials, basket ----
   mats.forEach((g, i) => {
-    const st = FLY[i], s4 = 23.2 + i * .14; let vis = (t >= st && t < 19.8) || (t >= s4 && t < 24.2); g.visible = vis; if (!vis) return;
+    const st = FLY[i], s4 = 23.2 + i * .14; let vis = (t >= st && t < ABS[i] + .3) || (t >= s4 && t < 26.1); g.visible = vis; if (!vis) return;
     let sx, sy, sc, o = 1; const spin = (t - st) * 1.4;
     if (t < 20) { const p = clamp((t - st) / .85), e = eo3(p), tg = TARGET[i];
       sx = lerp(540, tg[0], e); sy = lerp(760, tg[1], e) - Math.sin(Math.PI * p) * 300; const lt = Math.max(0, t - st - .85); sy -= Math.abs(Math.sin(lt * 8)) * Math.exp(-lt * 3.2) * 80;
-      sc = .62 * eob(clamp(p * 1.4)); o = 1 - prog(t, 19.3, 19.8); g.rotation.set(.35 + (1 - e) * 5, spin + (1 - e) * 6, (1 - e) * 2); }
-    else { const p = clamp((t - s4) / .6); sx = 540 + (i - 1.5) * 40; sy = lerp(300, 930, p * p); sc = .5; g.rotation.set(p * 4, p * 5 + i, p); }
+      sy += Math.sin(t * 2.2 + i * 1.7) * 10 * prog(t, st + .9, st + 1.3);
+      const d = eio(prog(t, ABS[i], ABS[i] + .3)); sx = lerp(sx, 540, d); sy = lerp(sy, 1000, d) - Math.sin(Math.PI * d) * 120;
+      sc = .62 * eob(clamp(p * 1.4)) * (1 - .85 * d); o = 1 - prog(t, ABS[i] + .22, ABS[i] + .3); g.rotation.set(.35 + (1 - e) * 5, spin + (1 - e) * 6, (1 - e) * 2); }
+    else { const p = clamp((t - s4) / .6), out = eio(prog(t, 25.7, 26.15)); sx = 540 + (i - 1.5) * 52; sy = lerp(300, 900 + (i % 2) * 18, p * p); sc = .42 * (1 - out); g.rotation.set(p * 4, p * 5 + i + basket.rotation.y, p); }
     g.position.copy(s2w(sx, sy, .9)); g.scale.setScalar(sc); setGroupOpacity(g, clamp(o));
   });
   const bv = t >= 23.0 && t < 26.2; basketPivot.visible = parts.visible = bv;
   if (bv) {
-    const bs = 1.05 * eob(prog(t, 23.0, 23.5)) * (1 - eio(prog(t, 25.7, 26.15)));
+    const bs = 1.05 * eob(prog(t, 23.3, 23.75)) * (1 - eio(prog(t, 25.7, 26.15)));
     basketPivot.position.copy(s2w(540, 920, 0)); basketPivot.scale.setScalar(Math.max(bs, .001));
     basket.rotation.y = Math.PI * 2 * eio(prog(t, 24.25, 25.65)) + .3;
     const { lid, lidEdge, H: bh } = basket.userData; const lp = eob(prog(t, 23.9, 24.3));
@@ -115,11 +117,14 @@ export function renderFrame(n) {
 
   // ---- 2D layers ----
   const flakeAmt = t < 26 ? 1 : 1, toBlue = prog(t, 27.4, 29.4);
-  drawForeground(fg, snowTime(t) * 1.0, t < 4 ? 1 : t < 10 ? .75 : .45, 0, toBlue);
+  drawForeground(fg, snowTime(t) * 1.0, t < 4 ? 1 : t < 10 ? .75 : t < 26 ? .45 : .45 + .4 * prog(t, 26, 27), 0, toBlue);
   // the flake that closes the lens at 4.0 and the one that lands on the phone at 10.15
-  drawHero(t);
+  drawHero(t); drawPuffs(fg, t, [13.18, 13.98, 14.78, 15.58]);
+  if (t > 9.2 && t < 10.2) { cam.updateMatrixWorld(); site.updateMatrixWorld(); const wp = site.userData.sign.children[2].getWorldPosition(V(0, 0, 0)), d = wp.distanceTo(cam.position), sp = wp.clone().project(cam);   // snow kicked up where the sign slaps down
+    drawPuffs(fg, t, [9.24], (sp.x + 1) / 2 * W, (1 - sp.y) / 2 * H, 5200 / d, 2.2); }
   updatePhone(t); updateIcons(t); updatePay(t); updateHead(t); updateSub(t);
-  const w = whip(t), wd = $('world'); wd.style.filter = w.k ? `blur(${w.k * 30}px)` : 'none'; wd.style.transform = w.k ? `translateX(${w.tx}px) scale(${1 + 2.2 * w.k})` : 'none';
+  const w = whip(t), wd = $('world'); wd.style.filter = w.k ? `blur(${w.k * 30}px)` : 'none'; wd.style.opacity = t < .8 ? 0 : 1;                // black screen with falling flakes until the blue flash
+  wd.style.transform = w.k ? `translateX(${w.tx}px) scale(${1 + 2.2 * w.k})` : 'none';
   const st = $('streak'); let so = 0, sx = 0, rot = 0;
   if (t > .7 && t < 1.4) { const p = prog(t, .75, 1.3); so = Math.sin(Math.PI * p); sx = lerp(-1500, 1500, eo3(p)); rot = -35; } else if (w.k) { so = w.k; sx = -w.tx * 1.6; rot = -22; }
   st.style.opacity = so; st.style.transform = `translateX(${sx}px) rotate(${rot}deg)`;
@@ -131,10 +136,11 @@ export function renderFrame(n) {
   lb.style.opacity = prog(t, 26.3, 26.7); lb.style.transform = `scale(${(.3 + .7 * lp2) * pulse})`;
   const rg = $('rings'); if (!rg.children.length) for (let i = 0; i < 5; i++) rg.appendChild(document.createElement('i'));
   [...rg.children].forEach((e, i) => { const ph = (t - 26.8 - i * .55) / 2.6, on = t >= 26.8 && ph >= 0, q = on ? ph % 1 : 0, r = 140 + q * 760;
-    e.style.opacity = on ? (1 - q) * .85 * (t < 29.6 ? 1 : 0) : 0; e.style.width = e.style.height = r * 2 + 'px'; e.style.left = 540 - r + 'px'; e.style.top = 560 - r + 'px'; });
-  const cta = $('cta'), cp = eob(prog(t, 27.6, 28.2)); cta.style.opacity = clamp(cp * 2); cta.style.transform = `translateY(${(1 - cp) * 80}px) scale(${.8 + .2 * cp + .02 * Math.sin(t * 6) * (t > 28.2)})`;
+    e.style.opacity = on ? (1 - q) * .85 * (t < 29.6 ? 1 : 0) : 0; e.style.width = e.style.height = r * 2 + 'px'; e.style.left = 540 - r + 'px'; e.style.top = 600 - r + 'px'; });
+  const cta = $('cta'), cp = eob(prog(t, 27.6, 28.2)); cta.style.opacity = clamp(cp * 2); cta.style.transform = `translateY(${(1 - cp) * 80}px) scale(${.8 + .2 * cp})`;
+  const pu = Math.max(0, Math.sin((t - 28.2) * Math.PI * 110 / 60)) * (t > 28.2); $('ctab').style.transform = `scale(${1 + .08 * pu})`; $('ctab').style.textShadow = `0 0 ${10 + 30 * pu}px rgba(190,235,255,.9)`;   // pulse on the beat
   const zp = eio(prog(t, 29.35, 30)); $('stage').style.transformOrigin = '50% 1485px'; $('stage').style.transform = `scale(${1 + .1 * zp})`;
-  $('flash').style.opacity = clamp((prog(t, 29.65, 29.8) - prog(t, 29.8, 30.0)) * .22) + (t > .78 && t < 1.0 ? (1 - prog(t, .78, 1.0)) * .7 : 0);
+  $('flash').style.opacity = clamp((prog(t, 29.65, 29.8) - prog(t, 29.8, 30.0)) * .22) + (t > .78 && t < 1.3 ? prog(t, .78, .84) * (1 - prog(t, .84, 1.3)) * .95 : 0);
   // grain
   const gr = rng(n * 13 + 1), d = gimg.data; for (let i = 0; i < d.length; i += 4) { const v = gr() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } grain.putImageData(gimg, 0, 0);
   return true;
