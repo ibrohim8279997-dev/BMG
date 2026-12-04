@@ -1,0 +1,183 @@
+/* The 3D world: snowy Tashkent at night (blocks, TV tower, domes, street lights) and the construction site on its edge
+ * (fence, tower crane with a floodlight, cabin, the "ДО ВЕСНЫ" sign, a man in a jacket). Everything is built in code. */
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { rng, clamp, prog, eo3 } from './util.js';
+
+const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .85, metalness: 0, ...o });
+function snowTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const r = rng(3);
+  g.fillStyle = '#c9d3e2'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { const v = 170 + r() * 70; g.fillStyle = `rgba(${v},${v + 8},${v + 22},${.25 + r() * .4})`; g.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3); }
+  for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(r() * 256, r() * 256, 1, 1); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60); return t;
+}
+const SNOW = std(0x9aa7bd, { roughness: .82, map: snowTex(), emissive: 0x060b16 });
+
+/* windows texture: dark facade, a grid of windows, some lit warm */
+function facadeTex(seed) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d'); const r = rng(seed);
+  g.fillStyle = '#141820'; g.fillRect(0, 0, 128, 256);
+  for (let y = 6; y < 256; y += 16) for (let x = 6; x < 128; x += 14) {
+    const lit = r() < .32; g.fillStyle = lit ? (r() < .7 ? '#ffc977' : '#ffe2b0') : '#1d2533'; g.fillRect(x, y, 8, 10);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+export function snowflakeTexture(size = 128) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); const h = size / 2;
+  const rad = g.createRadialGradient(h, h, 0, h, h, h); rad.addColorStop(0, 'rgba(255,255,255,.35)'); rad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rad; g.fillRect(0, 0, size, size);
+  g.strokeStyle = 'rgba(245,250,255,.95)'; g.lineCap = 'round'; g.translate(h, h);
+  for (let k = 0; k < 6; k++) { g.save(); g.rotate(k * Math.PI / 3); g.lineWidth = size * .035;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -h * .86); g.stroke(); g.lineWidth = size * .022;
+    for (const f of [.35, .55, .72]) { const L = h * (.32 - f * .2); g.beginPath(); g.moveTo(0, -h * f); g.lineTo(L * .8, -h * f - L * .7); g.moveTo(0, -h * f); g.lineTo(-L * .8, -h * f - L * .7); g.stroke(); }
+    g.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function dot(size = 64) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); const h = size / 2;
+  const r = g.createRadialGradient(h, h, 0, h, h, h); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, size, size); return new THREE.CanvasTexture(c);
+}
+const DOT = dot();
+function glowPoints(pos, color, size) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ map: DOT, color, size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
+}
+
+/* ---------- city ---------- */
+export function buildCity() {
+  const city = new THREE.Group(); city.userData.vz = 'Ташкент'; const r = rng(7);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), SNOW); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; city.add(ground);
+  const texs = [1, 2, 3, 4].map(facadeTex); const lamps = [];
+  const roadMat = std(0x2a313d, { roughness: .6 });
+  for (let i = -9; i <= 9; i++) { // avenues with dirty snow
+    const a = new THREE.Mesh(new THREE.PlaneGeometry(14, 2400), roadMat); a.rotation.x = -Math.PI / 2; a.position.set(i * 110, .05, -300); city.add(a);
+    const b = a.clone(); b.rotation.z = Math.PI / 2; b.position.set(0, .05, -300 + i * 110); city.add(b);
+    for (let k = -11; k <= 11; k++) lamps.push(i * 110 + 9, 8, -300 + k * 55, -300 + k * 55 + 0, 8, -300 + i * 110 + 9);
+  }
+  for (let bx = -9; bx < 9; bx++) for (let bz = -11; bz < 9; bz++) {
+    const cx = bx * 110 + 55, cz = -300 + bz * 110 + 55; if (Math.hypot(cx, cz + 260) < 90) continue;   // leave a square for the tower
+    const n = 1 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) {
+      const panel = r() < .55, w = panel ? 50 + r() * 30 : 14 + r() * 12, d = panel ? 14 + r() * 6 : 12 + r() * 8, h = panel ? 14 + Math.floor(r() * 6) * 3 : 4 + r() * 4;
+      const geo = new THREE.BoxGeometry(w, h, d); const uv = geo.attributes.uv;
+      for (let q = 0; q < uv.count; q++) uv.setXY(q, uv.getX(q) * w / 16, uv.getY(q) * h / 24);
+      const t = texs[Math.floor(r() * 4)];
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x9aa3b5, map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: .9 + r() * .5, roughness: .9 }));
+      const x = cx + (r() - .5) * (80 - w * .6), z = cz + (k - (n - 1) / 2) * 34 + (r() - .5) * 6;
+      m.position.set(x, h / 2, z); m.rotation.y = r() < .2 ? Math.PI / 2 : 0; city.add(m);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + .6, .7, d + .6), SNOW); roof.position.set(x, h + .3, z); roof.rotation.y = m.rotation.y; city.add(roof);
+    }
+  }
+  city.add(glowPoints(lamps, 0xffb466, 11));
+  // sky dome: city glow on the horizon fading to night
+  const sc = document.createElement('canvas'); sc.width = 4; sc.height = 256; const sg = sc.getContext('2d'); const gr = sg.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#02040a'); gr.addColorStop(.55, '#0a1430'); gr.addColorStop(.8, '#1c2a52'); gr.addColorStop(.92, '#3a3a5a'); gr.addColorStop(1, '#2a2f44'); sg.fillStyle = gr; sg.fillRect(0, 0, 4, 256);
+  const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
+  const sky = new THREE.Mesh(new THREE.CylinderGeometry(2600, 2600, 1800, 48, 1, true), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, fog: false }));
+  sky.position.y = 700; city.add(sky);
+  // TV tower: tripod, shaft, pod, spire with red lights
+  const tower = new THREE.Group(); tower.userData.vz = 'Телебашня'; tower.position.set(0, 0, -260);
+  const steel = std(0x8d96a6, { metalness: 1, roughness: .45 });
+  for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3, leg = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.6, 110, 12), steel);
+    leg.position.set(Math.cos(a) * 20, 52, Math.sin(a) * 20); leg.rotation.set(Math.sin(a) * .19, 0, -Math.cos(a) * .19); tower.add(leg); }
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.5, 190, 24), steel); shaft.position.y = 175; tower.add(shaft);
+  const pod = new THREE.Mesh(new THREE.CylinderGeometry(13, 11, 14, 48), std(0x5d6e8c, { metalness: 1, roughness: .3, emissive: 0x2a4a88, emissiveIntensity: .6 })); pod.position.y = 220; tower.add(pod);
+  const podLit = new THREE.Mesh(new THREE.CylinderGeometry(13.2, 13.2, 3, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0x58b8ff })); podLit.position.y = 222; tower.add(podLit);
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(.4, 2, 110, 12), std(0xd9dde6, { metalness: 1, roughness: .4 })); spire.position.y = 325; tower.add(spire);
+  const red = []; for (const y of [120, 200, 270, 330, 378]) red.push(0, y, 4);
+  const reds = glowPoints(red, 0xff3344, 16); tower.add(reds); tower.userData.reds = reds; city.add(tower); city.userData.tower = tower;
+  // blue domes (mosque) with minarets
+  const tile = std(0x1f6fd1, { roughness: .35, metalness: 0, emissive: 0x0a2a66 });
+  [[-180, -420], [240, -120]].forEach(([x, z], i) => {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(46, 16, 46), std(0xc9b48f)); base.position.set(x, 8, z); city.add(base);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(16, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), tile); dome.position.set(x, 16, z); dome.scale.y = 1.25; city.add(dome);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(16.3, 48, 12, 0, Math.PI * 2, 0, .5), SNOW); cap.position.set(x, 16, z); cap.scale.y = 1.25; city.add(cap);
+    for (const s of [-1, 1]) { const mn = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 52, 24), std(0xcdb995)); mn.position.set(x + s * 30, 26, z + 20); city.add(mn);
+      const mt = new THREE.Mesh(new THREE.ConeGeometry(3, 7, 24), tile); mt.position.set(x + s * 30, 55, z + 20); city.add(mt); }
+  });
+  return city;
+}
+
+/* ---------- construction site (placed far from the city, at SITE) ---------- */
+export const SITE = new THREE.Vector3(3000, 0, 0);
+function signTex() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#c3262e'; g.fillRect(0, 0, 512, 256); g.strokeStyle = '#f4f0e8'; g.lineWidth = 12; g.strokeRect(14, 14, 484, 228);
+  g.fillStyle = '#f7f3ea'; g.font = '900 104px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ДО ВЕСНЫ', 256, 132);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+export function buildSite() {
+  const s = new THREE.Group(); s.position.copy(SITE); const r = rng(31);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64), SNOW); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.vz = 'Снег'; s.add(ground);
+  // fence of corrugated boards, a little uneven
+  const fenceMat = std(0x4a5d78, { metalness: 1, roughness: .55 });
+  for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2; if (a > 1.1 && a < 1.5) continue;
+    const p = new THREE.Mesh(new THREE.BoxGeometry(3.9, 2.2 + r() * .1, .06), fenceMat); p.position.set(Math.cos(a) * 28, 1.1, Math.sin(a) * 28); p.rotation.y = -a + Math.PI / 2 + (r() - .5) * .04; p.castShadow = true; p.userData.vz = 'Забор'; s.add(p);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(3.9, .08, .2), SNOW); cap.position.set(p.position.x, 2.25, p.position.z); cap.rotation.y = p.rotation.y; s.add(cap); }
+  // tower crane
+  const crane = new THREE.Group(); crane.userData.vz = 'Кран'; crane.position.set(-16, 0, -14);
+  const yel = std(0xd9a21b, { metalness: 1, roughness: .5 });
+  const H = 38;
+  for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(.18, H, .18), yel); c.position.set(x * .9, H / 2, z * .9); crane.add(c); }
+  for (let y = 0; y < H; y += 2.4) for (let k = 0; k < 4; k++) { const br = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.6, 6), yel);
+    const a = k * Math.PI / 2; br.position.set(Math.cos(a) * .9, y + 1.2, Math.sin(a) * .9); br.rotation.set(0, -a, .72 * (k % 2 ? 1 : -1)); br.rotateY(Math.PI / 2); crane.add(br); }
+  const jib = new THREE.Mesh(new THREE.BoxGeometry(40, 1.1, 1.1), yel); jib.position.set(12, H + .6, 0); crane.add(jib);
+  const cj = new THREE.Mesh(new THREE.BoxGeometry(12, .9, 1.4), yel); cj.position.set(-8, H + .5, 0); crane.add(cj);
+  const cw = new THREE.Mesh(new RoundedBoxGeometry(3, 2.2, 2, 2, .1), std(0x6b7280)); cw.position.set(-12.5, H - .6, 0); crane.add(cw);
+  const cab = new THREE.Mesh(new RoundedBoxGeometry(2.2, 2, 2.2, 2, .12), std(0xe9edf3, { emissive: 0x334466, emissiveIntensity: .3 })); cab.position.set(1.4, H - 1.2, 0); crane.add(cab);
+  const top = new THREE.Mesh(new THREE.ConeGeometry(1.1, 6, 4), yel); top.position.y = H + 4; crane.add(top);
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 22, 6), std(0x222831)); cable.position.set(20, H - 11, 0); crane.add(cable);
+  const hook = new THREE.Mesh(new RoundedBoxGeometry(.7, .9, .5, 2, .08), std(0xd9a21b)); hook.position.set(20, H - 22.5, 0); crane.add(hook); crane.userData.hook = hook; crane.userData.cable = cable;
+  const snowJib = new THREE.Mesh(new THREE.BoxGeometry(40, .15, 1.15), SNOW); snowJib.position.set(12, H + 1.2, 0); crane.add(snowJib);
+  // cold floodlight on the crane, aimed at the plot
+  const flood = new THREE.SpotLight(0xbcd4ff, 2600, 120, .55, .6, 1.6); flood.position.set(1, H - 3, 1.5); flood.castShadow = true; flood.shadow.mapSize.set(1024, 1024);
+  flood.target.position.set(18, 0, 16); crane.add(flood); crane.add(flood.target); crane.userData.flood = flood;
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(14, 38, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x7fb0ff, transparent: true, opacity: .05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.set(9, H / 2 - 2, 8); beam.lookAt(new THREE.Vector3(1, H - 3, 1.5)); beam.rotateX(-Math.PI / 2); crane.add(beam);
+  crane.add(glowPoints([1, H - 3, 1.5, 0, H + 7, 0, 32, H + .6, 0], 0xcfe3ff, 4));
+  s.add(crane); s.userData.crane = crane;
+  // site cabin with one warm window
+  const cabin = new THREE.Mesh(new RoundedBoxGeometry(6, 2.6, 2.4, 2, .1), std(0x2d4a6b, { metalness: 1, roughness: .5 })); cabin.position.set(14, 1.3, -18); cabin.rotation.y = -.5; cabin.userData.vz = 'Бытовка'; s.add(cabin);
+  const cRoof = new THREE.Mesh(new THREE.BoxGeometry(6.2, .25, 2.6), SNOW); cRoof.position.set(14, 2.72, -18); cRoof.rotation.y = -.5; s.add(cRoof);
+  // pallets with snow, a pile of rebar
+  for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, .9, 1), std(0x9fb0c8)); p.position.set(-6 + i * 1.5, .45, -20 + (r() - .5)); p.rotation.y = (r() - .5) * .3; s.add(p);
+    const sn = new THREE.Mesh(new THREE.BoxGeometry(1.25, .12, 1.05), SNOW); sn.position.set(p.position.x, .96, p.position.z); sn.rotation.y = p.rotation.y; s.add(sn); }
+  // the sign on a post, pivoting at its base (falls at 8.4 s)
+  const sign = new THREE.Group(); sign.userData.vz = 'Табличка «ДО ВЕСНЫ»'; sign.position.set(6, 0, 18);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, 2.2, 16), std(0x5b6270, { metalness: 1, roughness: .5 })); post.position.y = 1.1; sign.add(post);
+  const board = new THREE.Mesh(new RoundedBoxGeometry(1.6, .8, .05, 2, .015), [std(0xc3262e), std(0xc3262e), std(0xc3262e), std(0xc3262e), new THREE.MeshStandardMaterial({ map: signTex(), roughness: .6 }), std(0x8e1d23)]);
+  board.position.y = 2.0; board.castShadow = true; sign.add(board);
+  const bsn = new THREE.Mesh(new THREE.BoxGeometry(1.62, .06, .1), SNOW); bsn.position.y = 2.43; sign.add(bsn);
+  s.add(sign); s.userData.sign = sign;
+  // man in a puffer jacket, waving "later"
+  const man = new THREE.Group(); man.userData.vz = 'Человек в куртке'; man.position.set(2.6, 0, 16.4); man.rotation.y = .5;
+  const jacket = std(0x1d2f4d, { roughness: .7 }), pants = std(0x1a1d24), skin = std(0xb8896b), hat = std(0x8a2a2f);
+  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(.11, .7, 6, 12), pants); legL.position.set(-.13, .48, 0); man.add(legL);
+  const legR = legL.clone(); legR.position.x = .13; man.add(legR);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.27, .5, 8, 16), jacket); body.position.y = 1.22; body.scale.z = .8; man.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 32, 16), skin); head.position.y = 1.72; man.add(head);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(.14, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), hat); cap.position.y = 1.74; man.add(cap);
+  const armL = new THREE.Group(); armL.position.set(-.3, 1.45, 0); const al = new THREE.Mesh(new THREE.CapsuleGeometry(.08, .5, 6, 12), jacket); al.position.y = -.3; armL.add(al); armL.rotation.z = -.15; man.add(armL);
+  const armR = new THREE.Group(); armR.position.set(.3, 1.45, 0); const ar = new THREE.Mesh(new THREE.CapsuleGeometry(.08, .5, 6, 12), jacket); ar.position.y = .3; armR.add(ar);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(.07, 16, 12), skin); hand.position.y = .62; armR.add(hand); man.add(armR);
+  man.traverse(o => { if (o.isMesh) o.castShadow = true; }); man.userData.armR = armR; s.add(man); s.userData.man = man;
+  // footprints leading to the man
+  for (let i = 0; i < 16; i++) { const f = new THREE.Mesh(new THREE.CircleGeometry(.12, 16), std(0xb7c3d6)); f.rotation.x = -Math.PI / 2; f.position.set(2.6 - i * .45 + (i % 2) * .18, .02, 16.4 + i * .5); s.add(f); }
+  // warm glow ring for the house moment (snow "melts" around it)
+  const warm = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshBasicMaterial({ color: 0xffa64d, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  warm.rotation.x = -Math.PI / 2; warm.position.set(18, .04, 16); s.add(warm); s.userData.warm = warm;
+  return s;
+}
+
+/** sign fall (gravity, a bounce, settle) and the man's wave, from time t */
+export function updateSite(s, t) {
+  const sign = s.userData.sign, tf = 8.4;
+  if (t < tf) sign.rotation.x = -Math.min(.06, Math.max(0, (t - 7.8)) * .1) + Math.sin(t * 7) * .004 * (t > 6);
+  else { const k = t - tf; let a = .5 * 9.8 / 2.2 * k * k; if (a > Math.PI / 2) { const kk = k - Math.sqrt(Math.PI / 2 * 2 * 2.2 / 9.8); a = Math.PI / 2 - Math.abs(Math.sin(kk * 11)) * .18 * Math.exp(-kk * 5); } sign.rotation.x = -Math.min(Math.PI / 2, a); }
+  const arm = s.userData.man.userData.armR; const w = prog(t, 5.6, 6.0) * (1 - prog(t, 8.0, 8.3));
+  arm.rotation.z = -(.2 + 2.4 * eo3(w)) + Math.sin((t - 5.6) * 9) * .45 * w;   // dismissive wave
+  arm.rotation.x = .2 * w;
+  const crane = s.userData.crane; crane.userData.hook.position.x = 20 + Math.sin(t * .8) * .25;
+}
